@@ -1,20 +1,13 @@
-version: 2.3.71
+version: 2.3.72
 files:
   - url: >-
-      https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/v2.3.71/DH-Logix-Setup-2.3.71.exe
+      https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/v2.3.72/DH-Logix-Setup-2.3.72.exe
     sha512: >-
-      Sq61I9gMsELvlTjliCW0igXxcDgIOqMKbhJ5U69M0wOgun6nTQCKVgnDy9eEo/ktpjz7ZPxFB95HCoX7xn7Wtg==
-    size: 101889687
+      9t89NRAC6Iuy0I4JAaoA2KoV18LckoUr8Hs6H5wqYENKckakgBZBdxPLSh8OHkdTPoqM0j/jTZjbVyTZXZNzMw==
+    size: 114869442
 path: >-
-  https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/v2.3.71/DH-Logix-Setup-2.3.71.exe
+  https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/v2.3.72/DH-Logix-Setup-2.3.72.exe
 sha512: >-
-  Sq61I9gMsELvlTjliCW0igXxcDgIOqMKbhJ5U69M0wOgun6nTQCKVgnDy9eEo/ktpjz7ZPxFB95HCoX7xn7Wtg==
-releaseNotes: >
-  Novo u verziji 2.3.71 (test):
-
-  - Prazna baza na novom računalu više ne može prebrisati podatke u oblaku (prvo
-  se povuče oblak).
-
-  - Sinkronizacija spaja zapise po id-u (klijenti, nalozi, termini, …), ne
-  cijeli dokument; koš i brojači ostaju usklađeni.
-releaseDate: '2026-11-27T14:32:46.332Z'
+  9t89NRAC6Iuy0I4JAaoA2KoV18LckoUr8Hs6H5wqYENKckakgBZBdxPLSh8OHkdTPoqM0j/jTZjbVyTZXZNzMw==
+releaseNotes: "Novo u verziji 2.3.72 (test):\r\n- Sigurnosno ažuriranje: Electron 42.11.18 (blokirani kompromitirani eMudhra certifikati, GHSA-jr5w-w6x2-84p9).\r\n- Ažurirane biblioteke (Supabase, ažuriranje programa, ikone).\r\n- Podijeli › Kao slika: slika je uvijek oštra (2×) na svakom ekranu.\r\n\r\nNovo u verziji 2.3.71 (test):\r\n- Prazna baza na novom računalu više ne može prebrisati podatke u oblaku (prvo se povuče oblak).\r\n- Sinkronizacija spaja zapise po id-u (klijenti, nalozi, termini, …), ne cijeli dokument; koš i brojači ostaju usklađeni.\r\n"
+releaseDate: '2026-11-28T18:37:09.001Z'
