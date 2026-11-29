@@ -387,6 +387,18 @@
     .ph-photos b:nth-child(2) { background: linear-gradient(160deg, #3a3d4a, #181b22); }
 
 
+    .ph-screen.shot-screen {
+      padding: 0;
+      background: #070b14;
+      overflow: hidden;
+    }
+    .ph-screen.shot-screen img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      object-position: top center;
+    }
     .laptop-screen.shot-screen {
       min-height: 0;
       width: 100%;
@@ -579,29 +591,7 @@
     .addons li .left svg { color: var(--teal); flex-shrink: 0; }
     .addons .fee { font-weight: 640; color: var(--text); white-space: nowrap; }
 
-
-    .hp {
-      position: absolute !important;
-      left: -9999px !important;
-      width: 1px; height: 1px;
-      opacity: 0;
-      pointer-events: none;
-    }
-    .thanks { display: none; text-align: center; padding: 28px 16px; }
-    .thanks:target { display: block; }
-    .thanks:target + .cform { display: none; }
-    .thanks-ic {
-      width: 48px; height: 48px;
-      margin: 0 auto 12px;
-      border-radius: 50%;
-      display: grid; place-items: center;
-      background: var(--ok); color: #04210f;
-      font-size: 22px; font-weight: 800;
-    }
-    .thanks h3 { margin: 0 0 8px; font-size: 1.25rem; color: var(--text); }
-    .thanks p { margin: 0; color: var(--muted); font-size: 15px; }
     .form-card {
-      position: relative;
       background: linear-gradient(180deg, rgba(20, 28, 38, .95), #10171f);
       border: 1px solid var(--line);
       border-radius: 18px;
@@ -622,8 +612,25 @@
     }
     textarea { min-height: 72px; height: 72px; resize: vertical; }
     .msg-row .btn { height: 48px; margin-bottom: 2px; padding-inline: 26px; border: 0; }
+    .hp {
+      position: absolute !important;
+      left: -9999px !important;
+      width: 1px; height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .thanks { display: none; text-align: center; padding: 28px 16px; }
     .thanks.is-visible { display: block; }
-    .thanks.is-visible + .cform { display: none; }
+    .thanks-ic {
+      width: 48px; height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--ok); color: #04210f;
+      font-size: 22px; font-weight: 800;
+    }
+    .thanks h3 { margin: 0 0 8px; font-size: 1.25rem; color: var(--text); }
+    .thanks p { margin: 0; color: var(--muted); font-size: 15px; }
     .form-err { margin: 12px 0 0; font-size: 13px; color: #f0a0a0; }
     .form-note, .form-ok { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
     .form-ok { color: var(--ok); }
@@ -726,7 +733,7 @@
           <p class="lead">Kompletan desktop i mobilni sustav za autoservis — radni nalozi, termini, ponude s HUB-3 barkodom i povijest vozila na jednom mjestu. Radi i bez interneta.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#kontakt">Isprobaj 15 dana besplatno</a>
-            <a class="btn btn-ghost" href="#kontakt">Zatraži ponudu</a>
+            <a class="btn btn-ghost" href="#cijene">Pogledaj cijene</a>
           </div>
           <div class="highlights">
             <div class="hl">
@@ -754,7 +761,7 @@
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
               <div class="laptop-screen shot-screen">
-                <img src="assets/shots/rezultat.webp" alt="DH-Logix — rezultat mjeseca u programu, demo podaci" width="1600" height="1000" />
+                <img src="assets/shots/rezultat.webp" alt="DH-Logix — nadzorna ploča i rezultat mjeseca, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -795,18 +802,8 @@
             <span class="ph-pwr"></span>
             <div class="ph-shell">
               <span class="ph-island"></span>
-              <div class="ph-screen">
-                <div class="ph-status"><span>09:41</span><span>Mobilna</span></div>
-                <div class="ph-head"><small>Demo servis</small><strong>Danas</strong></div>
-                <div class="ph-item"><div><span class="t">09:30 · ZG-102-A</span><small>Mali servis</small></div><span class="pill run">U tijeku</span></div>
-                <div class="ph-item"><div><span class="t">11:00 · ST-448-B</span><small>Dijagnostika</small></div><span class="pill wait">Čeka dijelove</span></div>
-                <div class="ph-item"><div><span class="t">13:30 · RI-731-C</span><small>Kočnice</small></div><span class="pill ok">Završeno</span></div>
-                <div class="ph-item"><div><span class="t">15:00 · OS-216-D</span><small>Gume</small></div><span class="pill book">Zakazano</span></div>
-                <div class="ph-nav">
-                  <span>Pregled</span>
-                  <span class="on">Nalozi</span>
-                  <span>Termini</span>
-                </div>
+              <div class="ph-screen shot-screen">
+                <img src="assets/shots/mobilna-home.webp" alt="DH-Logix Mobilna — početni zaslon s otvorenim nalozima, demo podaci" width="800" height="1731" />
               </div>
             </div>
           </div>
@@ -833,25 +830,8 @@
           <div class="laptop" aria-hidden="true">
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
-              <div class="laptop-screen">
-                <div class="ui">
-                  <div class="ui-bar"><i></i><i></i><i></i><span>DH-Logix · Radni nalozi</span></div>
-                  <div class="ui-body">
-                    <div class="ui-side"><b>Izbornik</b><p>Pregled</p><p class="on">Radni nalozi</p><p>Termini</p></div>
-                    <div class="ui-main">
-                      <h3>Radni nalozi</h3>
-                      <table>
-                        <thead><tr><th>Vozilo</th><th>Rad</th><th>Termin</th><th>Status</th></tr></thead>
-                        <tbody>
-                          <tr><td>ZG-102-A</td><td>Mali servis</td><td>09:30</td><td><span class="pill run">U tijeku</span></td></tr>
-                          <tr><td>ST-448-B</td><td>Dijagnostika</td><td>11:00</td><td><span class="pill wait">Čeka dijelove</span></td></tr>
-                          <tr><td>RI-731-C</td><td>Kočnice</td><td>13:30</td><td><span class="pill ok">Završeno</span></td></tr>
-                          <tr><td>OS-216-D</td><td>Gume</td><td>15:00</td><td><span class="pill book">Zakazano</span></td></tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
+              <div class="laptop-screen shot-screen">
+                <img src="assets/shots/nalozi.webp" alt="DH-Logix — radni nalozi s statusima, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -870,30 +850,8 @@
           <div class="laptop" aria-hidden="true">
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
-              <div class="laptop-screen">
-                <div class="ui">
-                  <div class="ui-bar"><i></i><i></i><i></i><span>DH-Logix · Klijenti i vozila</span></div>
-                  <div class="ui-main" style="grid-column:1/-1">
-                    <div class="ui-search">Pretraga: ZG-102-A</div>
-                    <div class="hist">
-                      <article>
-                        <strong>Marta Bilić</strong>
-                        <span>ZG-102-A · VW Golf</span>
-                        <em>12. 11. Mali servis · 3. 9. Kočnice · 18. 6. Gume</em>
-                      </article>
-                      <article>
-                        <strong>Auto Promet d.o.o.</strong>
-                        <span>ST-448-B · Škoda Octavia</span>
-                        <em>Dijagnostika u tijeku · zadnji dolazak danas, 11:00</em>
-                      </article>
-                      <article>
-                        <strong>Ivan Teslić</strong>
-                        <span>RI-731-C · Renault Clio</span>
-                        <em>13:30 Kočnice — nalog završen</em>
-                      </article>
-                    </div>
-                  </div>
-                </div>
+              <div class="laptop-screen shot-screen">
+                <img src="assets/shots/klijenti.webp" alt="DH-Logix — klijenti i povezana vozila, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -912,26 +870,8 @@
           <div class="laptop" aria-hidden="true">
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
-              <div class="laptop-screen">
-                <div class="ui">
-                  <div class="ui-bar"><i></i><i></i><i></i><span>DH-Logix · Ponuda P-104</span></div>
-                  <div class="ponuda">
-                    <h3>Ponuda P-104</h3>
-                    <div class="meta">Marta Bilić · ZG-102-A · VW Golf · Demo servis</div>
-                    <table>
-                      <thead><tr><th>Usluga</th><th>Količina</th><th>Iznos</th></tr></thead>
-                      <tbody>
-                        <tr><td>Mali servis</td><td>1</td><td>180,00 €</td></tr>
-                        <tr><td>Filter ulja</td><td>1</td><td>18,50 €</td></tr>
-                      </tbody>
-                    </table>
-                    <div class="barcode-box">
-                      <small>HUB-3 · Slikaj i plati</small>
-                      <svg width="220" height="36" viewBox="0 0 220 36" aria-hidden="true"><g fill="#15202b"><rect x="0" y="0" width="2" height="36"/><rect x="5" y="0" width="1" height="36"/><rect x="9" y="0" width="3" height="36"/><rect x="15" y="0" width="1" height="36"/><rect x="19" y="0" width="2" height="36"/><rect x="24" y="0" width="4" height="36"/><rect x="31" y="0" width="1" height="36"/><rect x="35" y="0" width="2" height="36"/><rect x="40" y="0" width="1" height="36"/><rect x="44" y="0" width="3" height="36"/><rect x="50" y="0" width="1" height="36"/><rect x="54" y="0" width="2" height="36"/><rect x="59" y="0" width="4" height="36"/><rect x="66" y="0" width="1" height="36"/><rect x="70" y="0" width="2" height="36"/><rect x="75" y="0" width="1" height="36"/><rect x="79" y="0" width="3" height="36"/><rect x="85" y="0" width="2" height="36"/><rect x="90" y="0" width="1" height="36"/><rect x="94" y="0" width="4" height="36"/><rect x="101" y="0" width="1" height="36"/><rect x="105" y="0" width="2" height="36"/><rect x="110" y="0" width="3" height="36"/><rect x="116" y="0" width="1" height="36"/><rect x="120" y="0" width="2" height="36"/><rect x="125" y="0" width="4" height="36"/><rect x="132" y="0" width="1" height="36"/><rect x="136" y="0" width="2" height="36"/><rect x="141" y="0" width="1" height="36"/><rect x="145" y="0" width="3" height="36"/><rect x="151" y="0" width="2" height="36"/><rect x="156" y="0" width="1" height="36"/><rect x="160" y="0" width="4" height="36"/><rect x="167" y="0" width="1" height="36"/><rect x="171" y="0" width="2" height="36"/><rect x="176" y="0" width="3" height="36"/><rect x="182" y="0" width="1" height="36"/><rect x="186" y="0" width="2" height="36"/><rect x="191" y="0" width="4" height="36"/><rect x="198" y="0" width="2" height="36"/><rect x="204" y="0" width="1" height="36"/><rect x="208" y="0" width="3" height="36"/><rect x="214" y="0" width="2" height="36"/></g></svg>
-                    </div>
-                    <div class="send"><u>WhatsApp</u><u>E-mail (PDF)</u></div>
-                  </div>
-                </div>
+              <div class="laptop-screen shot-screen">
+                <img src="assets/shots/ponude-hub3.webp" alt="DH-Logix — ponuda s HUB-3 barkodom Slikaj i plati, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -951,7 +891,7 @@
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
               <div class="laptop-screen shot-screen">
-                <img src="assets/shots/narudzba.webp" alt="Narudžba dijelova preko WhatsAppa ili e-maila, s VIN-om, demo podaci" width="1600" height="1000" />
+                <img src="assets/shots/narudzba.webp" alt="DH-Logix — narudžbe dijelova, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -971,7 +911,7 @@
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
               <div class="laptop-screen shot-screen">
-                <img src="assets/shots/zarada.webp" alt="Zarada i dug prema dobavljačima, demo podaci" width="1536" height="1024" />
+                <img src="assets/shots/zarada.webp" alt="DH-Logix — zarada i dug prema dobavljačima, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -991,7 +931,7 @@
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
               <div class="laptop-screen shot-screen">
-                <img src="assets/shots/izvjestaji.webp" alt="Mjesečni izvještaji prihoda, troškova i zarade, demo podaci" width="1600" height="944" />
+                <img src="assets/shots/izvjestaji.webp" alt="DH-Logix — mjesečni izvještaji prihoda i statusa naloga, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
@@ -1049,17 +989,8 @@
             <span class="ph-pwr"></span>
             <div class="ph-shell">
               <span class="ph-island"></span>
-              <div class="ph-screen">
-                <div class="ph-status"><span>09:41</span><span>Mobilna</span></div>
-                <div class="ph-head"><small>Nalog NAL-104</small><strong>ZG-102-A</strong></div>
-                <div class="ph-item"><div><span class="t">Marta Bilić · VW Golf</span><small>Mali servis · 09:30</small></div><span class="pill run">U tijeku</span></div>
-                <div class="ph-photos"><b>Prije</b><b>Detalj</b><b>Poslije</b></div>
-                <div class="ph-item"><div><span class="t">Slike s jame</span><small>Tri fotografije spremljene na nalog</small></div></div>
-                <div class="ph-nav">
-                  <span>Pregled</span>
-                  <span class="on">Nalog</span>
-                  <span>Termini</span>
-                </div>
+              <div class="ph-screen shot-screen">
+                <img src="assets/shots/mobilna-nalog.webp" alt="DH-Logix Mobilna — otvoreni radni nalog, demo podaci" width="800" height="1731" />
               </div>
             </div>
           </div>
@@ -1077,22 +1008,8 @@
           <div class="laptop" aria-hidden="true">
             <div class="laptop-lid">
               <span class="laptop-cam"></span>
-              <div class="laptop-screen">
-                <div class="ui">
-                  <div class="ui-bar"><i></i><i></i><i></i><span>DH-Logix Knjigovodstvo · Demo servis</span></div>
-                  <div class="knjig-ui">
-                    <div class="knjig-stats">
-                      <div><small>Promet (studeni)</small><b>12.480 €</b></div>
-                      <div><small>Neplaćeno</small><b>1.260 €</b></div>
-                      <div><small>Nalozi iz radionice</small><b>2 čekaju</b></div>
-                    </div>
-                    <div class="veza-card">
-                      <h4>Završeni nalozi iz DH-Logixa</h4>
-                      <div class="veza-row"><span>NAL-103 · Flora Prijevoz d.o.o.<small style="display:block;color:#8a96a4">OS-216-D · Ford Transit</small></span><span>240,00 €</span><button type="button">Preuzmi</button></div>
-                      <div class="veza-row"><span>NAL-104 · Marta Bilić<small style="display:block;color:#8a96a4">ZG-102-A · VW Golf</small></span><span>198,50 €</span><button type="button">Preuzmi</button></div>
-                    </div>
-                  </div>
-                </div>
+              <div class="laptop-screen shot-screen">
+                <img src="assets/shots/knjigovodstvo.webp" alt="DH-Logix Knjigovodstvo — nadzorna ploča, demo podaci" width="1920" height="1200" />
               </div>
             </div>
             <div class="laptop-base"><span class="laptop-hinge"></span></div>
