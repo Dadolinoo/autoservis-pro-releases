@@ -695,6 +695,151 @@
     .ov-bar strong { color: #9ec4ff; font-weight: 650; }
     .ov-bar .ov-arrow { color: var(--teal); margin: 0 6px; font-weight: 600; }
 
+
+    /* Kratki pregled programa — vrtuljak */
+    .program-preview { padding: 8px 0 96px; }
+    .program-car { position: relative; outline: none; }
+    .car-viewport {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+    }
+    .car-track {
+      display: flex;
+      align-items: flex-start;
+      transition: transform .6s cubic-bezier(.22, .8, .2, 1);
+      touch-action: pan-y;
+    }
+    .car-slide {
+      flex: 0 0 100%;
+      margin: 0;
+      padding: 0 4px;
+      min-width: 0;
+    }
+    .car-frame {
+      max-width: 1040px;
+      margin: 0 auto;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #0c1219;
+      border: 1px solid var(--line);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .45), 0 0 0 1px rgba(47, 125, 255, .06);
+    }
+    .car-frame-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 16px;
+      background: rgba(255, 255, 255, .04);
+      border-bottom: 1px solid rgba(255, 255, 255, .06);
+    }
+    .car-frame-bar i {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #ff5f57;
+    }
+    .car-frame-bar i:nth-child(2) { background: #febc2e; }
+    .car-frame-bar i:nth-child(3) { background: #28c840; }
+    .car-frame-bar span {
+      flex: 1;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-right: 40px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .car-frame-img {
+      aspect-ratio: 16 / 10;
+      position: relative;
+      overflow: hidden;
+      background: #081017;
+    }
+    .car-frame-img img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .car-slide figcaption {
+      text-align: center;
+      margin: 20px auto 0;
+      max-width: 640px;
+    }
+    .car-slide figcaption strong {
+      display: block;
+      font-size: clamp(1.15rem, 2vw, 1.45rem);
+      letter-spacing: -.03em;
+      margin-bottom: 6px;
+      font-weight: 650;
+    }
+    .car-slide figcaption span { color: var(--muted); font-size: 15px; line-height: 1.55; }
+    .car-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      border: 1px solid rgba(200, 220, 240, .18);
+      background: rgba(8, 13, 20, .82);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      font-size: 28px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background .2s, transform .2s, border-color .2s;
+      box-shadow: var(--shadow);
+    }
+    .car-btn:hover {
+      background: rgba(31, 106, 240, .4);
+      border-color: rgba(74, 143, 255, .5);
+    }
+    .car-btn.prev { left: 2px; }
+    .car-btn.next { right: 2px; }
+    .car-dots {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 20px;
+    }
+    .car-dots button {
+      width: 9px; height: 9px;
+      padding: 0;
+      border-radius: 999px;
+      border: 0;
+      background: rgba(255, 255, 255, .22);
+      cursor: pointer;
+      transition: width .3s, background .3s;
+    }
+    .car-dots button[aria-selected="true"] {
+      width: 30px;
+      background: linear-gradient(90deg, var(--blue), var(--teal));
+    }
+    .car-progress {
+      max-width: 200px;
+      height: 3px;
+      margin: 14px auto 0;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, .08);
+      overflow: hidden;
+    }
+    .car-progress i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--blue), var(--teal));
+    }
+    .car-progress.run i { animation: carprog 4.5s linear forwards; }
+    .program-car.paused .car-progress i { animation-play-state: paused; }
+    @keyframes carprog { from { width: 0; } to { width: 100%; } }
+    @media (prefers-reduced-motion: reduce) {
+      .car-track { transition: none; }
+      .car-progress { display: none; }
+    }
+
     @media (max-width: 1020px) {
       .hero-grid, .pricing { grid-template-columns: 1fr 1fr; }
       .got-grid { grid-template-columns: 1fr 1fr; }
@@ -747,6 +892,8 @@
       .callout { position: relative; right: auto; left: auto; top: auto; bottom: auto; margin: 12px 0 0; justify-content: center; }
       .hero-grid > * { min-width: 0; max-width: 100%; }
       footer .wrap { flex-direction: column; align-items: flex-start; }
+      .car-btn { width: 42px; height: 42px; font-size: 24px; }
+      .car-frame-bar span { display: none; }
     }
     @media (max-width: 520px) {
       .highlights { grid-template-columns: 1fr 1fr; }
@@ -763,6 +910,7 @@
       </a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links" id="menu-btn">Izbornik</button>
       <nav class="nav-links" id="nav-links">
+        <a href="#pregled-programa">Pregled</a>
         <a href="#mogucnosti">Mogućnosti</a>
         <a href="#cijene">Cijene</a>
         <a href="#kontakt">Kontakt</a>
@@ -891,6 +1039,58 @@
           </article>
         </div>
         <p class="ov-bar"><strong>Raste servis</strong><span class="ov-arrow" aria-hidden="true">→</span>dodajete računala i mobitele, a način rada ostaje isti.</p>
+      </div>
+    </section>
+
+
+    <section class="section program-preview" id="pregled-programa">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">Pregled</span>
+          <h2>Kratki pregled programa</h2>
+          <p>Prođite kroz najvažnije ekrane DH-Logixa.</p>
+        </div>
+        <div class="program-car" id="carousel" aria-roledescription="carousel" aria-label="Pregled programa" tabindex="0">
+          <div class="car-viewport"><div class="car-track">
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="1 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Rezultat mjeseca</span></div><div class="car-frame-img"><img src="assets/shots/rezultat.webp" alt="DH-Logix — nadzorna ploča i rezultat mjeseca, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Rezultat mjeseca</strong><span>Prihod, plaćeno dobavljačima i koliko vam ostaje.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="2 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Radni nalozi</span></div><div class="car-frame-img"><img data-src="assets/shots/nalozi.webp" alt="DH-Logix — radni nalozi s statusima, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Radni nalozi</strong><span>Od prijema vozila do završetka u par klikova, bez suvišnog tipkanja.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="3 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Klijenti i vozila</span></div><div class="car-frame-img"><img data-src="assets/shots/klijenti.webp" alt="DH-Logix — klijenti i povezana vozila, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Klijenti i vozila</strong><span>Kompletna povijest servisa po registraciji, imenu ili broju.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="4 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Ponude s HUB-3</span></div><div class="car-frame-img"><img data-src="assets/shots/ponude-hub3.webp" alt="DH-Logix — ponuda s HUB-3 barkodom, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Ponude s HUB-3 barkodom</strong><span>Uplatnica je već na ponudi — kupac slika i plaća, bez prepisivanja.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="5 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Narudžba dijelova</span></div><div class="car-frame-img"><img data-src="assets/shots/narudzba.webp" alt="DH-Logix — narudžba dijelova, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Narudžba dijelova</strong><span>Odaberete dijelove kvačicom i pošaljete dobavljaču preko WhatsAppa ili e-maila.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="6 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Zarada i dobavljači</span></div><div class="car-frame-img"><img data-src="assets/shots/zarada.webp" alt="DH-Logix — zarada i dobavljači, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Zarada i dobavljači</strong><span>Prihod, plaćeno dobavljačima i dug prema svakom dobavljaču na jednom ekranu.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="7 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Izvještaji</span></div><div class="car-frame-img"><img data-src="assets/shots/izvjestaji.webp" alt="DH-Logix — izvještaji, demo podaci" width="1920" height="1200" decoding="async" /></div></div>
+            <figcaption><strong>Izvještaji</strong><span>Prihod, trošak i zarada po mjesecima, uz detalje po dobavljaču.</span></figcaption>
+          </figure>
+          <figure class="car-slide" role="group" aria-roledescription="slajd" aria-label="8 / 8">
+            <div class="car-frame"><div class="car-frame-bar"><i></i><i></i><i></i><span>DH-Logix · Mobilna aplikacija</span></div><div class="car-frame-img"><img data-src="assets/shots/mobilna-home.webp" alt="DH-Logix Mobilna — početni zaslon s otvorenim nalozima, demo podaci" width="800" height="1731" decoding="async" /></div></div>
+            <figcaption><strong>Mobilna aplikacija</strong><span>Mehaničari u radionici otvaraju naloge i bilježe rad s mobitela.</span></figcaption>
+          </figure>
+          </div>
+            <button class="car-btn prev" type="button" aria-label="Prethodni slajd">‹</button>
+            <button class="car-btn next" type="button" aria-label="Sljedeći slajd">›</button>
+          </div>
+          <div class="car-dots" role="tablist"></div>
+          <div class="car-progress"><i></i></div>
+        </div>
       </div>
     </section>
 
@@ -1222,6 +1422,7 @@
     <div class="wrap">
       <a class="brand-mini" href="#pocetak"><img src="assets/logo-nav.png" alt="DH-Logix" width="140" height="29" /></a>
       <nav>
+        <a href="#pregled-programa">Pregled</a>
         <a href="#mogucnosti">Mogućnosti</a>
         <a href="#cijene">Cijene</a>
         <a href="#kontakt">Kontakt</a>
@@ -1300,6 +1501,96 @@
           });
         });
       }
+    })();
+
+
+    (function () {
+      var c = document.getElementById("carousel");
+      if (!c) return;
+      var track = c.querySelector(".car-track");
+      var slides = [].slice.call(c.querySelectorAll(".car-slide"));
+      var dotsEl = c.querySelector(".car-dots");
+      var prog = c.querySelector(".car-progress");
+      var n = slides.length, i = 0, timer = null, paused = false, inView = false, DELAY = 4500;
+      var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function load(k) {
+        var im = slides[(k + n) % n].querySelector("img[data-src]");
+        if (im) {
+          im.src = im.getAttribute("data-src");
+          im.removeAttribute("data-src");
+        }
+      }
+      var dots = slides.map(function (_, k) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-label", "Slajd " + (k + 1));
+        b.onclick = function () { go(k, true); };
+        dotsEl.appendChild(b);
+        return b;
+      });
+      function go(k) {
+        i = (k + n) % n;
+        load(i); load(i + 1); load(i - 1);
+        track.style.transform = "translateX(" + (-100 * i) + "%)";
+        dots.forEach(function (d, j) { d.setAttribute("aria-selected", j === i ? "true" : "false"); });
+        slides.forEach(function (s, j) { s.setAttribute("aria-hidden", j === i ? "false" : "true"); });
+        c.setAttribute("data-active", i);
+        schedule();
+      }
+      function schedule() {
+        clearTimeout(timer);
+        prog.classList.remove("run");
+        if (reduce || paused || !inView) return;
+        void prog.offsetWidth;
+        prog.classList.add("run");
+        timer = setTimeout(function () { go(i + 1); }, DELAY);
+      }
+      function pause(p) {
+        paused = p;
+        c.classList.toggle("paused", p);
+        if (p) { clearTimeout(timer); prog.classList.remove("run"); }
+        else schedule();
+      }
+      c.querySelector(".prev").onclick = function () { go(i - 1, true); };
+      c.querySelector(".next").onclick = function () { go(i + 1, true); };
+      c.addEventListener("mouseenter", function () { pause(true); });
+      c.addEventListener("mouseleave", function () { pause(false); });
+      c.addEventListener("focusin", function () { pause(true); });
+      c.addEventListener("focusout", function () { pause(false); });
+      c.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowLeft") { go(i - 1, true); e.preventDefault(); }
+        if (e.key === "ArrowRight") { go(i + 1, true); e.preventDefault(); }
+      });
+      var x0 = null, y0 = 0, resumeT = null;
+      c.addEventListener("touchstart", function (e) {
+        x0 = e.touches[0].clientX;
+        y0 = e.touches[0].clientY;
+        clearTimeout(resumeT);
+        pause(true);
+      }, { passive: true });
+      c.addEventListener("touchend", function (e) {
+        if (x0 !== null) {
+          var dx = e.changedTouches[0].clientX - x0;
+          var dy = e.changedTouches[0].clientY - y0;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(i + (dx < 0 ? 1 : -1), true);
+        }
+        x0 = null;
+        resumeT = setTimeout(function () { pause(false); }, 6000);
+      }, { passive: true });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) clearTimeout(timer);
+        else schedule();
+      });
+      var force = (location.hash === "#static" || location.hash === "#autoplay");
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(function (en) {
+          inView = force || en[0].isIntersecting;
+          schedule();
+        }, { threshold: 0.3 }).observe(c);
+      } else inView = true;
+      if (force) inView = true;
+      go(0);
     })();
   </script>
 </body>
