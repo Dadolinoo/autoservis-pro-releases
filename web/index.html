@@ -622,6 +622,9 @@
     }
     textarea { min-height: 72px; height: 72px; resize: vertical; }
     .msg-row .btn { height: 48px; margin-bottom: 2px; padding-inline: 26px; border: 0; }
+    .thanks.is-visible { display: block; }
+    .thanks.is-visible + .cform { display: none; }
+    .form-err { margin: 12px 0 0; font-size: 13px; color: #f0a0a0; }
     .form-note, .form-ok { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
     .form-ok { color: var(--ok); }
 
@@ -1184,34 +1187,31 @@
           <li>15 dana besplatne probe, bez obveze</li>
         </ul>
         <div class="form-card">
-          <div id="hvala" class="thanks">
+          <div id="hvala" class="thanks" hidden>
             <div class="thanks-ic" aria-hidden="true">✓</div>
             <h3>Hvala, javit ćemo vam se</h3>
             <p>Upit je poslan. Javit ćemo vam se uskoro.</p>
           </div>
-          <form id="upit" class="cform" action="https://formsubmit.co/c68b18c85eb2937d6624d8cacf3ada66" method="POST">
-            <input type="hidden" name="_subject" value="DH-Logix upit s web stranice" />
-            <input type="hidden" name="_captcha" value="true" />
-            <input type="hidden" name="_template" value="table" />
-            <input type="hidden" name="_next" value="https://dadolinoo.github.io/autoservis-pro-releases/web/#hvala" />
+          <form id="upit" class="cform" action="#" method="post">
             <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <div class="fields">
               <label>Ime i prezime
-                <input type="text" name="Ime" autocomplete="name" required placeholder="Vaše ime i prezime" />
+                <input type="text" name="ime" autocomplete="name" required minlength="2" maxlength="120" placeholder="Vaše ime i prezime" />
               </label>
               <label>Naziv autoservisa
-                <input type="text" name="Naziv servisa" autocomplete="organization" required placeholder="Naziv servisa" />
+                <input type="text" name="servis" autocomplete="organization" required minlength="2" maxlength="150" placeholder="Naziv servisa" />
               </label>
               <label>E-mail
-                <input type="email" name="E-mail" autocomplete="email" required placeholder="ime@primjer.hr" />
+                <input type="email" name="email" autocomplete="email" required maxlength="200" placeholder="ime@primjer.hr" />
               </label>
             </div>
             <div class="msg-row">
               <label>Poruka
-                <textarea name="Poruka" required placeholder="Kratko nam recite što vas zanima"></textarea>
+                <textarea name="poruka" required minlength="5" maxlength="4000" placeholder="Kratko nam recite što vas zanima"></textarea>
               </label>
               <button class="btn btn-primary" type="submit">Pošalji upit</button>
             </div>
+            <p class="form-err" id="form-err" hidden>Pokušajte ponovno ili nas kontaktirajte kasnije</p>
           </form>
         </div>
       </div>
@@ -1243,6 +1243,60 @@
           a.addEventListener("click", function () {
             nav.classList.remove("open");
             menuBtn.setAttribute("aria-expanded", "false");
+          });
+        });
+      }
+
+      var form = document.getElementById("upit");
+      var thanks = document.getElementById("hvala");
+      var errBox = document.getElementById("form-err");
+      var note = document.getElementById("form-note");
+      var UPIT_URL = "https://egopubnqdzfkmvjihntl.supabase.co/functions/v1/web-upit";
+      if (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          if (!form.reportValidity()) return;
+          var btn = form.querySelector('button[type="submit"]');
+          if (errBox) errBox.hidden = true;
+          if (btn) btn.disabled = true;
+          function val(names) {
+            for (var i = 0; i < names.length; i++) {
+              var el = form.elements[names[i]];
+              if (el && typeof el.value === "string") return el.value.trim();
+            }
+            return "";
+          }
+          var payload = {
+            ime: val(["ime", "Ime"]),
+            servis: val(["servis", "Naziv servisa"]),
+            email: val(["email", "E-mail"]),
+            poruka: val(["poruka", "Poruka"]),
+            _honey: val(["_honey"])
+          };
+          fetch(UPIT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).then(function (res) {
+            return res.json().then(function (data) {
+              return { ok: res.ok && data && data.ok === true };
+            }).catch(function () { return { ok: false }; });
+          }).then(function (out) {
+            if (out.ok) {
+              form.hidden = true;
+              if (note) note.hidden = true;
+              if (errBox) errBox.hidden = true;
+              if (thanks) {
+                thanks.hidden = false;
+                thanks.classList.add("is-visible");
+              }
+            } else if (errBox) {
+              errBox.hidden = false;
+            }
+          }).catch(function () {
+            if (errBox) errBox.hidden = false;
+          }).then(function () {
+            if (btn) btn.disabled = false;
           });
         });
       }
