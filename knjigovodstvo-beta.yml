@@ -1,12 +1,9 @@
-version: 0.3.4
+version: 0.3.5
 files:
-  - url: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.4-test/DH-Logix-Knjigovodstvo-Setup-0.3.4.exe
-    sha512: HnDXGz2Qve1fnh9Sqrkj0Jt2oZ7+cRC2GJrbhwx++K44NIsVb9Uqs6U5dU18XLlm6NGHl9WGBr7W4QVPINaBcA==
-    size: 114790671
-path: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.4-test/DH-Logix-Knjigovodstvo-Setup-0.3.4.exe
-sha512: HnDXGz2Qve1fnh9Sqrkj0Jt2oZ7+cRC2GJrbhwx++K44NIsVb9Uqs6U5dU18XLlm6NGHl9WGBr7W4QVPINaBcA==
-releaseDate: '2026-12-03T16:03:40.903Z'
-releaseNotes: |
-  Novo u verziji 0.3.4 (test):
-  - Ažuriranje programa: preuzimanje nove verzije opet radi iz samog programa (uzrok: nedostajala je datoteka app-update.yml).
-  - „Preuzmi ručno” sada vodi na ispravnu datoteku (DH-Logix-Knjigovodstvo-Setup-X.Y.Z.exe).
+  - url: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.5-test/DH-Logix-Knjigovodstvo-Setup-0.3.5.exe
+    sha512: LrUaotd46bSUnBb+QsNmG0rvlZ2G3+0bnndeuHKM7o/6tkZxE8Pgfp7ng6Mi5X8ZHg5yHRQA82+Do32Wr/wh/w==
+    size: 114793291
+path: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.5-test/DH-Logix-Knjigovodstvo-Setup-0.3.5.exe
+sha512: LrUaotd46bSUnBb+QsNmG0rvlZ2G3+0bnndeuHKM7o/6tkZxE8Pgfp7ng6Mi5X8ZHg5yHRQA82+Do32Wr/wh/w==
+releaseNotes: "Novo u verziji 0.3.5 (test):\r\n- Novi izgled DH-Logix Aurora, isti kao u Adminu i DH-Logix Servisu: tamnoplava pozadina s blagim Aurora sjajem, kartice s čvrstom podlogom i ljubičasta boja programa Knjigovodstvo.\r\n- Kartice i stavke lijevog izbornika lagano se podignu kad pređete mišem preko njih. Skrolanje je glatko jer se zamućenje koristi samo na skočnim prozorima.\r\n- Prozor za ažuriranje više nema bijelu plohu.\r\n- Funkcije, podaci, licenca i fiskalizacija ostaju isti.\r\n"
+releaseDate: '2026-12-03T19:49:11.497Z'
