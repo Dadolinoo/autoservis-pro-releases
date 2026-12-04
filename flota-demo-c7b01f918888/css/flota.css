@@ -183,10 +183,106 @@ body{overscroll-behavior-y:none}
 @media (max-width:380px){.tiles{grid-template-columns:1fr 1fr}}
 @media (min-width:901px){.mobile-only{display:none!important}}
 @media (max-width:900px){.desktop-only{display:none!important}}
-.stats-grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.stats-grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .input.invalid,.select.invalid,.textarea.invalid{border-color:var(--danger);box-shadow:0 0 0 3px rgba(251,113,133,.18)}
 a.card,a.tile{text-decoration:none;color:inherit}
 .plate{white-space:nowrap}
 a.plate{color:var(--text-primary)}
 a.plate:hover{color:var(--text-accent)}
 .bar-row{grid-template-columns:104px 1fr 96px}
+
+/* ===== IZBORNIK sa skupinama (17+ modula) ===== */
+.sidebar-nav{gap:2px;padding-right:2px;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.25) transparent}
+.sidebar-nav .nav-item{min-height:36px;padding:7px 12px;font-size:13.5px;gap:10px}
+.nav-group{margin-top:8px}
+.nav-group-head{display:flex;align-items:center;gap:8px;width:100%;padding:6px 12px 4px;border:0;background:none;color:var(--text-muted);font:inherit;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;border-radius:8px;text-align:left}
+.nav-group-head .badge-count{margin-left:auto;margin-right:2px}
+.nav-group-head .ng-chev{margin-left:auto;display:inline-flex;transition:transform var(--duration-fast) var(--ease-default)}
+.nav-group-head .badge-count + .ng-chev{margin-left:0}
+.nav-group-head .ng-chev svg{width:14px;height:14px}
+.nav-group:not(.open) .ng-chev{transform:rotate(-90deg)}
+.nav-group-items{display:flex;flex-direction:column;gap:2px}
+.more-group{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted);margin:14px 0 2px}
+.more-group:first-child{margin-top:0}
+.modal .list-item .badge-count{margin-left:0;margin-right:4px}
+.mod-group-title{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted);margin:18px 0 10px}
+.mod-group-title:first-of-type{margin-top:4px}
+.mod-card.off{opacity:.72}
+
+/* ===== OBRASCI ZA VOZAČA: kontrolna lista, fotografije ===== */
+.banner{display:flex;align-items:center;gap:12px;padding:14px var(--card-padding);margin-bottom:var(--card-gap)}
+.banner .grow{flex:1;min-width:0}
+.banner .t{font-weight:600;font-size:14px}.banner .s{font-size:13px;color:var(--text-muted);margin-top:2px}
+.checklist{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.check-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border-default);border-radius:12px;background:var(--bg-input);flex-wrap:wrap}
+.check-row.missing{border-color:var(--danger);box-shadow:0 0 0 3px rgba(251,113,133,.15)}
+.check-row .grow{flex:1;min-width:140px}
+.check-row .t{font-weight:600;font-size:14px}.check-row .s{font-size:12px;color:var(--text-muted);margin-top:1px}
+.seg{display:inline-flex;border:1px solid var(--border-default);border-radius:10px;overflow:hidden;flex-shrink:0}
+.seg-btn{padding:9px 14px;border:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-height:40px}
+.seg-btn + .seg-btn{border-left:1px solid var(--border-default)}
+.seg-btn.on{background:var(--success-bg);color:var(--success)}
+.seg-btn.on.bad{background:var(--danger-bg);color:var(--danger)}
+.gallery{display:flex;flex-wrap:wrap;gap:10px}
+.g-thumb{position:relative;width:92px;height:92px;border-radius:12px;overflow:hidden;border:1px solid var(--border-default);background:var(--bg-input)}
+.g-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.g-del{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:999px;border:0;background:rgba(8,15,32,.78);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.g-del svg{width:14px;height:14px}
+.gallery .g-add{flex:1 1 220px;min-height:92px}
+.modal.modal-wide{width:min(100%,560px)}
+.modal.photo-view{width:min(100%,520px)}
+
+/* ===== KALENDAR REZERVACIJA ===== */
+.cal-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cal{display:grid;grid-template-columns:150px minmax(0,1fr);min-width:760px}
+.cal-corner,.cal-label{padding:9px 14px;border-bottom:1px solid var(--border-subtle);display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:12px;min-height:46px}
+.cal-corner{color:var(--text-muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;min-height:52px}
+.cal-label .muted{font-size:11px}
+.cal-head,.cal-track{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));border-bottom:1px solid var(--border-subtle)}
+.cal-track{background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/14 - 1px),var(--border-subtle) calc(100%/14 - 1px),var(--border-subtle) calc(100%/14));padding:6px 0;row-gap:4px;align-content:center}
+.cal-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:7px 0;font-size:11px;color:var(--text-muted);min-height:52px}
+.cal-day b{font-size:14px;color:var(--text-primary);font-weight:600}
+.cal-day.we b{color:var(--text-secondary)}
+.cal-day.today{background:var(--primary-soft);border-radius:8px}.cal-day.today b{color:var(--text-accent)}
+.cal-bar{height:30px;margin:0 2px;border:1px solid var(--primary-border);border-radius:8px;background:rgba(245,158,11,.18);color:#FDE9B8;font:inherit;font-size:12px;font-weight:600;padding:0 8px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;transition:transform var(--duration-fast) var(--ease-default),box-shadow var(--duration-fast) var(--ease-default)}
+.cal-bar:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+
+/* ===== OSTALO ===== */
+.info-box{display:flex;gap:12px;align-items:flex-start;padding:14px var(--card-padding);border:1px solid var(--info-border);background:var(--info-bg);border-radius:var(--radius-card,14px);font-size:14px;line-height:1.55;color:var(--text-secondary)}
+.info-box b{color:var(--text-primary)}
+.suggest{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--primary-border);background:var(--primary-soft);border-radius:12px;margin-top:4px;font-size:14px}
+.sug-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--primary-soft);border:1px solid var(--primary-border);font-size:13px;margin-right:6px}
+.sug-chip svg{width:14px;height:14px}
+.cons-chart{position:relative;display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:18px}
+.cons-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:10px;color:var(--text-muted)}
+.cons-col i{display:block;width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#FBBF24,#D97706);min-height:3px}
+.cons-col i.out{background:linear-gradient(180deg,#FB7185,#E11D48)}
+.cons-avg{position:absolute;left:0;right:0;border-top:1px dashed var(--text-muted);height:0;pointer-events:none}
+.cons-avg em{position:absolute;right:0;top:-16px;font-style:normal;font-size:10px;color:var(--text-muted)}
+.data-table td.wrap{white-space:normal;min-width:180px}
+.print-only{display:none}
+.stats-grid .stat-card.warning .stat-number{color:var(--warning)}
+@media (max-width:900px){
+  .cal{grid-template-columns:96px minmax(0,1fr)}
+  .cal-label{padding:8px 10px}
+  .check-row{align-items:flex-start}
+  .seg{width:100%}.seg-btn{flex:1}
+  .gallery .g-add{flex-basis:100%}
+  .page-head .row.wrap{width:100%}
+}
+@media print{
+  :root{--bg-app:#fff;--bg-window:#fff;--card-bg-solid:#fff;--card-gradient:none;--text-primary:#111;--text-secondary:#333;--text-muted:#555;--border-default:#bbb;--border-subtle:#ddd;--border-card:#ccc;--table-border:#ddd}
+  html,body,.app,.main-content{background:#fff!important;color:#111!important}
+  .sidebar,.topbar,.bottom-nav,.demo-banner,.no-print,.toolbar,.app-footer,.app::before,.app::after{display:none!important}
+  .app-shell{display:block!important}.page{padding:0!important;max-width:none!important}
+  .card{box-shadow:none!important;border:1px solid #ccc!important;background:#fff!important}
+  .data-table th,.data-table td{color:#111!important;font-size:11px!important;padding:4px 6px!important;height:auto!important}
+  .badge{border:1px solid #999!important;background:#fff!important;color:#111!important}
+  .print-only{display:block!important}
+  a{color:#111!important;text-decoration:none!important}
+}
+
+.stat-content{min-width:0}
+.row > .grow{flex:1;min-width:0}
+.row > .grow > .t{font-weight:600;font-size:14px}
+.row > .grow > .s{font-size:13px;color:var(--text-muted);margin-top:2px}

@@ -7,7 +7,7 @@ const KINDS = ["Mali servis", "Veliki servis", "Zamjena guma", "Kočnice", "Popr
 const VENDORS = ["Autoservis Tomić", "Truck Servis Zagreb", "Vulkal d.o.o.", "Auto Kuća Horvat", "MAN Servis Zagreb", "Ovlašteni servis Sever"];
 
 export default {
-  id: "servisi", title: "Servisi", icon: "wrench", requires: ["vozila"],
+  id: "servisi", title: "Servisi", icon: "wrench", requires: ["vozila"], group: "vozni-park",
   desc: "Povijest servisa i podsjetnik na sljedeći servis po datumu ili kilometrima.",
 
   seed({ data, rnd, today }) {
@@ -54,7 +54,7 @@ export default {
     const last = hist[0];
     return [{ col: "main", html: `<div class="card"><div class="card-head"><h3>Servisi</h3><button class="btn btn-secondary btn-small" data-act="serv-new" data-v="${v.id}">${icon("plus")} Novi servis</button></div>
       ${last?.nextDate ? `<div class="list-item" style="padding-top:0"><span class="icon-tile warning">${icon("calendar-clock", "icon-md")}</span><div class="grow"><div class="t">Sljedeći servis: ${fmtDate(last.nextDate)}</div><div class="s">${last.nextKm ? `ili na ${fmtKm(last.nextKm)} (još ${fmtKm(Math.max(0, last.nextKm - v.km))})` : ""}</div></div>${ctx.badge(daysUntil(last.nextDate))}</div>` : ""}
-      <div class="list">${hist.map((s) => `<div class="list-item"><div class="grow"><div class="t">${esc(s.kind)}</div><div class="s">${fmtDate(s.date)} · ${fmtKm(s.km)} · ${esc(s.vendor)}</div></div><b>${fmtEur(s.cost)}</b></div>`).join("") || `<div class="empty">Nema upisanih servisa.</div>`}</div></div>` }];
+      <div class="list">${hist.map((s) => `<div class="list-item"><div class="grow"><div class="t">${esc(s.kind)}${s.source === "servis" ? ` <span class="badge info">iz Servisa</span>` : ""}</div><div class="s">${fmtDate(s.date)} · ${fmtKm(s.km)} · ${esc(s.vendor)}</div></div><b>${fmtEur(s.cost)}</b></div>`).join("") || `<div class="empty">Nema upisanih servisa.</div>`}</div></div>` }];
   },
 
   init(ctx) {
@@ -91,5 +91,5 @@ function render(ctx) {
   <div class="card card-flush" style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>Planirani servisi</h3></div><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Vozilo</th><th>Datum</th><th>Ili na km</th><th class="numeric">Trenutno</th><th>Stanje</th></tr></thead><tbody>
   ${upcoming.map(({ v, s }) => `<tr class="clickable" data-act="v-open" data-id="${v.id}"><td class="main"><span class="plate">${esc(v.plate)}</span></td><td data-l="Datum">${s.nextDate ? fmtDate(s.nextDate) : "—"}</td><td data-l="Na km">${s.nextKm ? fmtKm(s.nextKm) : "—"}</td><td class="numeric" data-l="Trenutno">${fmtKm(v.km)}</td><td>${s.nextDate ? ctx.badge(daysUntil(s.nextDate)) : ""}</td></tr>`).join("")}</tbody></table></div></div>
   <div class="card card-flush"><div class="card-head"><h3>Povijest servisa</h3></div><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Vozilo</th><th>Datum</th><th>Vrsta</th><th>Servis</th><th class="numeric">Km</th><th class="numeric">Trošak</th></tr></thead><tbody>
-  ${all.slice(0, 40).map((s) => `<tr><td class="main"><span class="plate">${esc(ctx.vehicleLabel(s.vehicleId))}</span></td><td data-l="Datum">${fmtDate(s.date)}</td><td data-l="Vrsta">${esc(s.kind)}</td><td data-l="Servis">${esc(s.vendor)}</td><td class="numeric" data-l="Km">${fmtNum(s.km)}</td><td class="numeric" data-l="Trošak">${fmtEur(s.cost)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  ${all.slice(0, 40).map((s) => `<tr><td class="main"><span class="plate">${esc(ctx.vehicleLabel(s.vehicleId))}</span></td><td data-l="Datum">${fmtDate(s.date)}</td><td data-l="Vrsta">${esc(s.kind)}${s.source === "servis" ? ` <span class="badge info">iz Servisa</span>` : ""}</td><td data-l="Servis">${esc(s.vendor)}</td><td class="numeric" data-l="Km">${fmtNum(s.km)}</td><td class="numeric" data-l="Trošak">${fmtEur(s.cost)}</td></tr>`).join("")}</tbody></table></div></div>`;
 }

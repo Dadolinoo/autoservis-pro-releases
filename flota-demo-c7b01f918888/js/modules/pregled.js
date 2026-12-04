@@ -3,7 +3,7 @@ import { esc, icon } from "../util.js";
 
 export default {
   id: "pregled", title: "Pregled", icon: "layout-dashboard", core: true,
-  pages: [{ route: "pregled", title: "Pregled flote", short: "Pregled", icon: "layout-dashboard", roles: ["admin"], nav: true, navOrder: 0, render }],
+  pages: [{ route: "pregled", title: "Pregled flote", short: "Pregled", icon: "layout-dashboard", roles: ["admin"], nav: true, navOrder: 0, bottom: true, render }],
 };
 
 function render(ctx) {

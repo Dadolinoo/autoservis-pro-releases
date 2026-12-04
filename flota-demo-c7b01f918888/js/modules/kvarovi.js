@@ -8,7 +8,7 @@ const ST = { novo: "Novo", obrada: "U obradi", rijeseno: "Riješeno" };
 const photoState = {};
 
 export default {
-  id: "kvarovi", title: "Kvarovi", icon: "shield-alert", requires: ["vozila"],
+  id: "kvarovi", title: "Kvarovi", icon: "shield-alert", requires: ["vozila"], group: "dogadjaji",
   desc: "Vozač javlja kvar s fotografijom, ured odmah vidi obavijest.",
 
   seed({ data, today, iso, addDays, fromISO }) {
@@ -22,7 +22,7 @@ export default {
   },
 
   pages: [
-    { route: "kvarovi", title: "Kvarovi", icon: "shield-alert", roles: ["admin"], nav: true, navOrder: 60, render: renderAdmin },
+    { route: "kvarovi", title: "Kvarovi", icon: "shield-alert", roles: ["admin"], nav: true, navOrder: 60, badge: () => store.col("kvarovi").filter((k) => k.status === "novo").length, render: renderAdmin },
     { route: "moj-kvar", title: "Kvar", icon: "shield-alert", roles: ["driver"], nav: true, navOrder: 40, render: renderDriver },
   ],
   driverTile: { route: "moj-kvar", label: "Prijavi kvar", icon: "shield-alert" },

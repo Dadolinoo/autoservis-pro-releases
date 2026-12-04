@@ -3,14 +3,25 @@
 import { uid } from "./util.js";
 
 const KEY = "dh-logix-flota.demo.v1";
+/** Verzija sheme podataka. 1 = prvi demo (7 modula), 2 = + putni nalozi, primopredaja, štete, rokovi vozača, gume, rezervacije, potrošnja, kazne, veza sa Servisom. */
+export const STATE_V = 2;
 let state = null;
 const listeners = new Set();
 
 export const store = {
   get state() { return state; },
-  load(seedAll) {
-    try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { state = null; }
-    if (!state || state.v !== 1) { state = seedAll(); this.save(); }
+  /** Učita podatke; stariju verziju MIGRIRA (stari upisi ostaju, novi moduli dobivaju demo podatke). */
+  load(seedAll, migrate) {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); state = JSON.parse(raw || "null"); } catch { state = null; }
+    if (!state || typeof state.v !== "number" || state.v > STATE_V || !state.tenants) { state = seedAll(); this.save(); }
+    else if (state.v < STATE_V) {
+      const from = state.v;
+      try { localStorage.setItem(KEY + ".prije-v" + STATE_V, raw); } catch { /* sigurnosna kopija je samo dodatak */ }
+      try { migrate(state, from); state.v = STATE_V; }
+      catch (e) { console.error("Migracija nije uspjela, vraćam demo podatke", e); state = seedAll(); }
+      this.save();
+    }
     return state;
   },
   save() {

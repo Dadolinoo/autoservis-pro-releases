@@ -117,3 +117,31 @@ export function formModal({ title, fields, submitLabel = "Spremi", onSubmit, int
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   return m;
 }
+
+/* ---------- Galerija fotografija (više slika, za obrasce na stranici) ---------- */
+export const galleries = {};
+export function galleryHtml(id, { max = 4, label = "Dodaj fotografiju" } = {}) {
+  const list = (galleries[id] ||= []);
+  return `<div class="gallery" id="gal-${id}">${list.map((src, i) => `<div class="g-thumb"><img src="${src}" alt="Fotografija ${i + 1}"><button type="button" class="g-del" data-act="gal-del" data-g="${id}" data-i="${i}" aria-label="Ukloni fotografiju">${icon("x")}</button></div>`).join("")}
+    ${list.length < max ? `<label class="photo-pick g-add"><input type="file" accept="image/*" capture="environment" data-input="gal-add" data-g="${id}" data-max="${max}" data-label="${esc(label)}"><span class="icon-tile">${icon("camera", "icon-md")}</span><span class="grow"><b>${esc(label)}</b><br><span class="muted" style="font-size:13px">${list.length}/${max} · kamera ili odabir slike</span></span></label>` : ""}</div>`;
+}
+function redrawGallery(id, max, label) { const el = document.getElementById("gal-" + id); if (el) el.outerHTML = galleryHtml(id, { max, label }); }
+export function initGalleries(ctx) {
+  ctx.on("gal-add", async (el) => {
+    const f = el.files[0]; if (!f) return;
+    const { shrinkImage } = await import("./util.js");
+    const src = await shrinkImage(f); const id = el.dataset.g;
+    if (src) (galleries[id] ||= []).push(src);
+    redrawGallery(id, +el.dataset.max || 4, el.dataset.label || "Dodaj fotografiju");
+  });
+  ctx.on("gal-del", (el) => {
+    const id = el.dataset.g; (galleries[id] ||= []).splice(+el.dataset.i, 1);
+    const add = document.querySelector(`#gal-${id} [data-max]`);
+    redrawGallery(id, +(add?.dataset.max || 4), add?.dataset.label || "Dodaj fotografiju");
+  });
+}
+
+/** Povećana fotografija u sredini ekrana. */
+export function showPhoto(src, title = "Fotografija") {
+  return modal({ title, cls: "photo-view", body: `<img src="${src}" alt="${esc(title)}" style="width:100%;border-radius:12px;display:block">` });
+}

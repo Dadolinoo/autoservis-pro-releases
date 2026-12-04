@@ -48,3 +48,28 @@ export function shrinkImage(file, max = 560, q = 0.62) {
     r.readAsDataURL(file);
   });
 }
+
+/* ---------- Dodaci za nove module ---------- */
+export const pad2 = (n) => String(n).padStart(2, "0");
+/** Lokalno vrijeme kao "YYYY-MM-DDTHH:MM". */
+export const nowStamp = () => { const d = new Date(); return `${iso(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+export const fmtDT = (s) => (s ? `${fmtDate(s.slice(0, 10))} ${s.slice(11, 16)}` : "—");
+export const fmtHM = (s) => (s ? s.slice(11, 16) : "—");
+export const nowHM = () => nowStamp().slice(11, 16);
+export const fmtPct = (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100)} %`;
+export const dayDiff = (a, b) => Math.round((fromISO(b.slice(0, 10)) - fromISO(a.slice(0, 10))) / DAY);
+
+/** Izmišljena „fotografija” (SVG) za demo podatke, bez vanjskih slika. */
+export function demoPhoto(label, hue = 36) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 38% 24%)"/><stop offset="1" stop-color="hsl(${(hue + 30) % 360} 30% 12%)"/></linearGradient></defs><rect width="320" height="240" fill="url(#g)"/><g fill="none" stroke="hsl(${hue} 80% 70%)" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="112" y="84" width="96" height="64" rx="10"/><circle cx="160" cy="116" r="18"/><path d="M134 84l8-12h36l8 12"/></g><text x="160" y="196" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="15" fill="#e8edf7" fill-opacity=".85">${String(label).replace(/[<>&"]/g, "")}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+/** CSV za hrvatski Excel: separator ';' i BOM. */
+export function downloadCSV(name, rows) {
+  const cell = (v) => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}

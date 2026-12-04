@@ -13,7 +13,7 @@ export const TYPES = {
 const OFFSETS = [-4, 6, 12, 19, 27, -11, 44, 61, 83, 120, 160, 210, 255, 300, 340, 95, 140, 70];
 
 export default {
-  id: "rokovi", title: "Rokovi", icon: "calendar-clock", requires: ["vozila"],
+  id: "rokovi", title: "Rokovi vozila", icon: "calendar-clock", requires: ["vozila"], group: "vozni-park",
   desc: "Registracija, AO i kasko osiguranje, tehnički pregled — s upozorenjem 30 dana unaprijed.",
 
   seed({ data, rnd, today }) {
@@ -34,7 +34,7 @@ export default {
     return { rokovi: out };
   },
 
-  pages: [{ route: "rokovi", title: "Rokovi", icon: "calendar-clock", roles: ["admin"], nav: true, navOrder: 20, render }],
+  pages: [{ route: "rokovi", title: "Rokovi vozila", icon: "calendar-clock", roles: ["admin"], nav: true, navOrder: 20, render }],
 
   alerts(ctx) {
     return store.col("rokovi").map((r) => ({ r, d: daysUntil(r.date) })).filter(({ d }) => d <= ctx.warnDays).map(({ r, d }) => ({
@@ -101,7 +101,7 @@ export default {
 let fType = "sve";
 function render(ctx) {
   const rs = store.col("rokovi").map((r) => ({ ...r, d: daysUntil(r.date) })).filter((r) => fType === "sve" || r.type === fType).sort((a, b) => a.d - b.d);
-  return `<div class="page-head"><div><h1 class="page-title">Rokovi</h1><p class="page-description">Svi rokovi poredani po datumu. Upozorenja se pokazuju ${ctx.warnDays} dana unaprijed.</p></div>
+  return `<div class="page-head"><div><h1 class="page-title">Rokovi vozila</h1><p class="page-description">Svi rokovi vozila poredani po datumu. Upozorenja se pokazuju ${ctx.warnDays} dana unaprijed.</p></div>
     <button class="btn btn-primary" data-act="rok-new">${icon("plus")} Novi rok</button></div>
   <div class="toolbar"><div class="chips">${[["sve", "Svi"], ...Object.entries(TYPES).map(([k, t]) => [k, t.label])].map(([k, l]) => `<button class="chip ${fType === k ? "on" : ""}" data-act="rok-filter" data-v="${k}">${l}</button>`).join("")}</div></div>
   <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Vozilo</th><th>Rok</th><th>Vrijedi do</th><th>Preostalo</th><th>Stanje</th><th></th></tr></thead><tbody>

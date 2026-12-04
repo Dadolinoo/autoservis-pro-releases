@@ -7,7 +7,7 @@ export const CATS = { gorivo: "Gorivo", servis: "Servis", gume: "Gume", osiguran
 const photoState = {};
 
 export default {
-  id: "troskovi", title: "Troškovi", icon: "receipt", requires: ["vozila"],
+  id: "troskovi", title: "Troškovi", icon: "receipt", requires: ["vozila"], group: "troskovi",
   desc: "Gorivo, servisi, gume i ostali troškovi po vozilu i po mjesecu.",
 
   seed({ data, rnd, today }) {
@@ -29,7 +29,7 @@ export default {
 
   pages: [
     { route: "troskovi", title: "Troškovi", icon: "receipt", roles: ["admin"], nav: true, navOrder: 50, render: renderAdmin },
-    { route: "moje-gorivo", title: "Gorivo", icon: "fuel", roles: ["driver"], nav: true, navOrder: 30, render: renderDriver },
+    { route: "moje-gorivo", title: "Gorivo", icon: "fuel", roles: ["driver"], nav: true, navOrder: 30, bottom: true, render: renderDriver },
   ],
   driverTile: { route: "moje-gorivo", label: "Gorivo", icon: "fuel" },
 

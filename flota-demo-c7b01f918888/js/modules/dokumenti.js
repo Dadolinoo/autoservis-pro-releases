@@ -6,7 +6,7 @@ import { formModal, toast, popup } from "../ui.js";
 const KINDS = ["Prometna dozvola", "Polica AO", "Polica kasko", "Račun", "Ugovor", "Ostalo"];
 
 export default {
-  id: "dokumenti", title: "Dokumenti", icon: "file-text", requires: ["vozila"],
+  id: "dokumenti", title: "Dokumenti", icon: "file-text", requires: ["vozila"], group: "vozni-park",
   desc: "Prometne dozvole, police, računi i ugovori uz svako vozilo.",
 
   seed({ data, today, rnd }) {

@@ -30,7 +30,7 @@ const FLEET2 = [
 export const TYPE_ICON = { Kamion: "truck", Kombi: "van", Osobno: "car" };
 
 export default {
-  id: "vozila", title: "Vozila", icon: "truck", core: true,
+  id: "vozila", title: "Vozila", icon: "truck", core: true, group: "vozni-park",
   desc: "Popis vozila, kartica vozila, zaduženi vozač.",
 
   seed({ tenant, size }) {
@@ -47,7 +47,7 @@ export default {
   },
 
   pages: [
-    { route: "vozila", title: "Vozila", icon: "truck", roles: ["admin"], nav: true, navOrder: 10, render: renderList },
+    { route: "vozila", title: "Vozila", icon: "truck", roles: ["admin"], nav: true, navOrder: 10, bottom: true, render: renderList },
     { route: "vozilo", title: "Kartica vozila", icon: "truck", roles: ["admin"], render: renderDetail },
   ],
 

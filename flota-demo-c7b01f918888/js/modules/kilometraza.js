@@ -4,7 +4,7 @@ import { store } from "../store.js";
 import { toast, modal, formModal } from "../ui.js";
 
 export default {
-  id: "kilometraza", title: "Kilometraža", icon: "gauge", requires: ["vozila"],
+  id: "kilometraza", title: "Kilometraža", icon: "gauge", requires: ["vozila"], group: "voznje",
   desc: "Vozač upisuje kilometre i fotografira brojilo; ured vidi povijest.",
 
   seed({ data, rnd, today, tenant }) {

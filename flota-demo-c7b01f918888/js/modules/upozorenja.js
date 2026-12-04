@@ -3,7 +3,7 @@ import { esc, icon } from "../util.js";
 export default {
   id: "upozorenja", title: "Upozorenja", icon: "bell", core: true,
   desc: "Sva upozorenja svih modula na jednom mjestu (30 dana unaprijed).",
-  pages: [{ route: "upozorenja", title: "Upozorenja", icon: "bell", roles: ["admin"], nav: true, navOrder: 5, render }],
+  pages: [{ route: "upozorenja", title: "Upozorenja", icon: "bell", roles: ["admin"], nav: true, navOrder: 5, bottom: true, render }],
   widgets(ctx) {
     const a = ctx.alerts().slice(0, 5);
     return [{ order: 5, col: "side", html: `<div class="card"><div class="card-head"><h3>Zahtijeva pažnju</h3><a class="btn btn-secondary btn-small" href="#/upozorenja">Sva</a></div><div class="list">${a.map(item).join("") || `<div class="empty">Sve je uredno.</div>`}</div></div>` }];
