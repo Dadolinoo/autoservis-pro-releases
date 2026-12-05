@@ -1,9 +1,9 @@
-version: 0.3.6
+version: 0.3.7
 files:
-  - url: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.6-test/DH-Logix-Knjigovodstvo-Setup-0.3.6.exe
-    sha512: dKj0etlfwqxYbc9YpuSP2AT9wlLr2lXOqvqiX5V6ZKuLBgGb2wghfBMkKAUHnSyZG7qYcqGHM899k4ERLddrIg==
-    size: 114794809
-path: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.6-test/DH-Logix-Knjigovodstvo-Setup-0.3.6.exe
-sha512: dKj0etlfwqxYbc9YpuSP2AT9wlLr2lXOqvqiX5V6ZKuLBgGb2wghfBMkKAUHnSyZG7qYcqGHM899k4ERLddrIg==
-releaseNotes: "Novo u verziji 0.3.6 (test):\r\n- Natpis © 2026 DH-Logix, Damir Hranilović u kartici O programu i u svojstvima programa.\r\n- Sve ostalo je isto kao u 0.3.5, uključujući novi Aurora izgled.\r\n\r\nNovo u verziji 0.3.5 (test):\r\n- Novi izgled DH-Logix Aurora, isti kao u Adminu i DH-Logix Servisu: tamnoplava pozadina s blagim Aurora sjajem, kartice s čvrstom podlogom i ljubičasta boja programa Knjigovodstvo.\r\n- Kartice i stavke lijevog izbornika lagano se podignu kad pređete mišem preko njih. Skrolanje je glatko jer se zamućenje koristi samo na skočnim prozorima.\r\n- Prozor za ažuriranje više nema bijelu plohu.\r\n- Funkcije, podaci, licenca i fiskalizacija ostaju isti.\r\n"
-releaseDate: '2026-12-04T16:01:47.089Z'
+  - url: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.7-test/DH-Logix-Knjigovodstvo-Setup-0.3.7.exe
+    sha512: yyc58AkbaMOXtIoHWdd1cJ1S14f76VchLv/6Fahd1WXpmQffaBFdqIBXIsivqrwr3Th/ithwiI/rkhrhmEILLA==
+    size: 114797474
+path: https://github.com/Dadolinoo/autoservis-pro-releases/releases/download/knjigovodstvo-0.3.7-test/DH-Logix-Knjigovodstvo-Setup-0.3.7.exe
+sha512: yyc58AkbaMOXtIoHWdd1cJ1S14f76VchLv/6Fahd1WXpmQffaBFdqIBXIsivqrwr3Th/ithwiI/rkhrhmEILLA==
+releaseNotes: "Novo u verziji 0.3.7 (test):\r\n- Tablice (Računi, Ulazni računi, KIR/KUR, PDV, Banka, Dugovanja, Skladište, Inventura, Veza s DH-Logixom, Nadzorna ploča, Postavke) sada se same prilagođavaju: uski stupci dobiju širinu sadržaja, a stupac s najdužim tekstom uzima ostatak. Gumbi za radnje uvijek su vidljivi.\r\n- Rub zaglavlja stupca možete povući mišem; širina se pamti za svaku tablicu posebno. Dvoklik na rub vraća stupac na automatsku širinu.\r\n- Funkcije, podaci, licenca i fiskalizacija ostaju isti.\r\n\r\nNovo u verziji 0.3.6 (test):\r\n- Natpis © 2026 DH-Logix, Damir Hranilović u kartici O programu i u svojstvima programa.\r\n- Sve ostalo je isto kao u 0.3.5, uključujući novi Aurora izgled.\r\n\r\nNovo u verziji 0.3.5 (test):\r\n- Novi izgled DH-Logix Aurora, isti kao u Adminu i DH-Logix Servisu: tamnoplava pozadina s blagim Aurora sjajem, kartice s čvrstom podlogom i ljubičasta boja programa Knjigovodstvo.\r\n- Kartice i stavke lijevog izbornika lagano se podignu kad pređete mišem preko njih. Skrolanje je glatko jer se zamućenje koristi samo na skočnim prozorima.\r\n- Prozor za ažuriranje više nema bijelu plohu.\r\n- Funkcije, podaci, licenca i fiskalizacija ostaju isti.\r\n"
+releaseDate: '2026-12-05T17:51:46.887Z'
