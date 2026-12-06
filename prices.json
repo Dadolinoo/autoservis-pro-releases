@@ -1,16 +1,16 @@
 {
   "v": 1,
-  "updated": "2026-11-26T18:35:04.141Z",
-  "version": 10,
+  "updated": "2026-12-06T09:40:07.066Z",
+  "version": 4,
   "currency": "EUR",
   "paketi": {
     "osnovni": {
-      "m": 8000,
-      "y": 96000
+      "m": 7000,
+      "y": 84000
     },
     "pro": {
-      "m": 8000,
-      "y": 96000
+      "m": 7000,
+      "y": 84000
     }
   },
   "dodaci": {
@@ -19,107 +19,33 @@
       "y": 0
     },
     "mobilna": {
-      "m": 2000,
-      "y": 24000
+      "m": 3000,
+      "y": 36000
+    },
+    "izvjestaji_periodi": {
+      "m": 1000,
+      "y": 12000
+    },
+    "whatsapp": {
+      "m": 1000,
+      "y": 12000
     }
   },
   "akcija": null,
   "note": "PDV nije obračunat (čl. 90. st. 1. Zakona o PDV-u).",
-  "sig": "CKIXBov7-1NmyHEYmaLfP-A4aURL_vvnWjLlr6WddObEwthgyqEsrQTcn_lRzpRSsef5nPJUj5Gko1lgFzmdBA",
-  "sig2": "mUpRQzAZ93GiEjMrkrVmLjmj9N4yL7TugKJXtLuTIhCbMp2WBxO7omKg-MCdllD6NUmLrXUA-sWrA9-Xy4hJAg",
-  "sig3": "xsLM_sJBBuffZ_WcxT40VqLqf13jqkxwnV_slTZVSOb0smrUrgpw1rZW6SlCViHrprascCtX0DWuCnUnqlP0BQ",
-  "dodaciGratis": {
-    "izvjestaji_periodi": {
-      "m": 0,
-      "y": 0
-    },
-    "whatsapp": {
-      "m": 0,
-      "y": 0
-    }
-  },
+  "sig": "7L5UsLkgEaoU0Zt-3u_YcF-nsLROaTcGBO2UAVhEeLgHJL2glbmPDIfrKNYwnNJI7A59VazmUkCxImKmZtRsBA",
+  "sig2": "oEhEMMTUqKlK1DIo7EyeC2kd196lpMGHk2z2o4_u-hqqWaU9k27rJuocxS2747di0Ng1GxfUUJq7ivvlDhhyAQ",
+  "sig3": "5BdRqiCpctOQy4kOXn4CVt41PEzCvfzcBCQPOVDP_tQRmKgGtkP7eYq6iHyttgw373428A7uO0cqaIhQnw09Bw",
   "kupci": {
-    "5983732AD2": {
-      "paketi": {
-        "osnovni": {
-          "m": 8000,
-          "y": 96000
-        },
-        "pro": {
-          "m": 8000,
-          "y": 96000
-        }
-      },
-      "dodaci": {
-        "visekorisnika": {
-          "m": 0,
-          "y": 0
-        },
-        "mobilna": {
-          "m": 2000,
-          "y": 24000
-        },
-        "izvjestaji_periodi": {
-          "m": 0,
-          "y": 0
-        },
-        "dodatno_racunalo": {
-          "m": 0,
-          "y": 0
-        },
-        "whatsapp": {
-          "m": 0,
-          "y": 0
-        }
-      },
-      "akcija": null,
-      "note": "PDV nije obračunat (čl. 90. st. 1. Zakona o PDV-u)."
-    },
     "59F3DE7E26": {
       "paketi": {
         "osnovni": {
-          "m": 8000,
-          "y": 96000
+          "m": 5000,
+          "y": 60000
         },
         "pro": {
-          "m": 8000,
-          "y": 96000
-        }
-      },
-      "dodaci": {
-        "visekorisnika": {
-          "m": 0,
-          "y": 0
-        },
-        "mobilna": {
-          "m": 2000,
-          "y": 24000
-        },
-        "izvjestaji_periodi": {
-          "m": 0,
-          "y": 0
-        },
-        "dodatno_racunalo": {
-          "m": 0,
-          "y": 0
-        },
-        "whatsapp": {
-          "m": 0,
-          "y": 0
-        }
-      },
-      "akcija": null,
-      "note": "PDV nije obračunat (čl. 90. st. 1. Zakona o PDV-u)."
-    },
-    "65CC1D9C62": {
-      "paketi": {
-        "osnovni": {
-          "m": 0,
-          "y": 0
-        },
-        "pro": {
-          "m": 0,
-          "y": 0
+          "m": 5000,
+          "y": 60000
         }
       },
       "dodaci": {
