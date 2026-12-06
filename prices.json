@@ -1,7 +1,7 @@
 {
   "v": 1,
-  "updated": "2026-12-06T09:40:07.066Z",
-  "version": 4,
+  "updated": "2026-12-06T09:40:54.282Z",
+  "version": 5,
   "currency": "EUR",
   "paketi": {
     "osnovni": {
@@ -33,11 +33,47 @@
   },
   "akcija": null,
   "note": "PDV nije obračunat (čl. 90. st. 1. Zakona o PDV-u).",
-  "sig": "7L5UsLkgEaoU0Zt-3u_YcF-nsLROaTcGBO2UAVhEeLgHJL2glbmPDIfrKNYwnNJI7A59VazmUkCxImKmZtRsBA",
-  "sig2": "oEhEMMTUqKlK1DIo7EyeC2kd196lpMGHk2z2o4_u-hqqWaU9k27rJuocxS2747di0Ng1GxfUUJq7ivvlDhhyAQ",
-  "sig3": "5BdRqiCpctOQy4kOXn4CVt41PEzCvfzcBCQPOVDP_tQRmKgGtkP7eYq6iHyttgw373428A7uO0cqaIhQnw09Bw",
+  "sig": "66o4h2OiuUJ_TqroMpNnZUxxJrWVB7AUZteDukWCOS9ODtxoE2s8Rhu8UczuHcq4xNegStZGyxiFswXObD5XBg",
+  "sig2": "OYCu7Gg60A6HWvPUx840oh2MSNx9aXEZJQs6AtOX8n6zEXDrbxebKAHv-kPvtBig1ZANXi715_snFXVACsq2Ag",
+  "sig3": "W3VHAo_Q5q_0WK0d690MK7xeDs7N35yehiE2Qnb2Qb0rjqfjZ0ZIRFqi5ubq-j0OAPALnLgyvMwEvNTLPLdKCw",
   "kupci": {
     "59F3DE7E26": {
+      "paketi": {
+        "osnovni": {
+          "m": 5000,
+          "y": 60000
+        },
+        "pro": {
+          "m": 5000,
+          "y": 60000
+        }
+      },
+      "dodaci": {
+        "visekorisnika": {
+          "m": 0,
+          "y": 0
+        },
+        "mobilna": {
+          "m": 0,
+          "y": 0
+        },
+        "izvjestaji_periodi": {
+          "m": 0,
+          "y": 0
+        },
+        "dodatno_racunalo": {
+          "m": 0,
+          "y": 0
+        },
+        "whatsapp": {
+          "m": 0,
+          "y": 0
+        }
+      },
+      "akcija": null,
+      "note": "PDV nije obračunat (čl. 90. st. 1. Zakona o PDV-u)."
+    },
+    "5983732AD2": {
       "paketi": {
         "osnovni": {
           "m": 5000,
