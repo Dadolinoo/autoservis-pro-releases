@@ -336,3 +336,12 @@ a.plate:hover{color:var(--text-accent)}
 .login-other>summary{cursor:pointer;text-align:center;font-size:13.5px;color:var(--text-accent);list-style:none;padding:6px 0}
 .login-other>summary::-webkit-details-marker{display:none}
 .login-other[open]>summary{margin-bottom:10px}
+
+/* Vozač: servis i rokovi njegovih vozila (žuto = uskoro, crveno = prekoračeno) */
+.driver-alert{border-left:3px solid transparent;padding-left:10px;border-radius:10px}
+.driver-alert.warning{border-left-color:var(--warning);background:var(--warning-bg)}
+.driver-alert.danger{border-left-color:var(--danger);background:var(--danger-bg)}
+.driver-alert + .driver-alert{margin-top:6px}
+.driver-alert .grow{min-width:0}
+.driver-alert .t{overflow-wrap:normal;word-break:normal;hyphens:manual}
+.driver-alert > .badge{flex-shrink:0;white-space:nowrap}

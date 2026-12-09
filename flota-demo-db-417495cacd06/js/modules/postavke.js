@@ -35,6 +35,11 @@ export default {
   init(ctx) {
     ctxRef = ctx;
     ctx.on("set-warn", (el) => { store.saveCompany({ settings: { warnDays: +el.value } }); ctx.rerender(); toast("Spremljeno"); });
+    ctx.on("set-svc-km", (el) => {
+      const raw = String(el.value).trim(); const n = Math.round(+raw);
+      if (raw === "" || !Number.isFinite(n) || n < 0 || n > 100000) { el.classList.add("invalid"); toast("Upiši broj kilometara od 0 do 100 000."); return; }
+      el.classList.remove("invalid"); store.saveCompany({ settings: { serviceWarnKm: n } }); toast("Spremljeno");
+    });
     ctx.on("mod-toggle", (el) => {
       const id = el.dataset.id; const d = [...(store.tenant.disabledModules || [])];
       const i = d.indexOf(id); if (i >= 0) d.splice(i, 1); else d.push(id);
@@ -120,7 +125,8 @@ function render(ctx) {
     usersCard(ctx) +
     '<div class="card"><div class="card-head"><h3>Vozni park</h3></div><dl class="kv"><dt>Vrste vozila</dt><dd>' + esc(ctx.vehicleTypes().join(", ")) + ' <button class="btn btn-ghost btn-small" data-act="vt-edit">Uredi</button></dd>' +
       '<dt>Rokovi</dt><dd>' + esc(Object.values(ROK_TYPES).map((x) => x.label).concat(extra).join(", ")) + ' <button class="btn btn-ghost btn-small" data-act="rt-edit">Dodaj svoje</button></dd></dl>' +
-      '<div class="form-group" style="max-width:360px;margin:14px 0 0"><label class="form-label" for="warn">Upozori unaprijed (rokovi, gume, servis)</label><select class="select" id="warn" data-input="set-warn">' + [7, 14, 30, 60].map((n) => '<option value="' + n + '"' + (ctx.warnDays === n ? " selected" : "") + '>' + n + ' dana</option>').join("") + '</select></div></div>' +
+      '<div class="form-group" style="max-width:360px;margin:14px 0 0"><label class="form-label" for="warn">Upozori unaprijed (rokovi, gume, servis)</label><select class="select" id="warn" data-input="set-warn">' + [7, 14, 30, 60].map((n) => '<option value="' + n + '"' + (ctx.warnDays === n ? " selected" : "") + '>' + n + ' dana</option>').join("") + '</select></div>' +
+      '<div class="form-group" style="max-width:360px;margin:14px 0 0"><label class="form-label" for="svc-km">Upozori na servis X km prije</label><div class="row" style="gap:8px;align-items:center"><input class="input" id="svc-km" type="number" inputmode="numeric" min="0" max="100000" step="100" value="' + ctx.serviceWarnKm + '" data-change="set-svc-km"><span class="muted">km</span></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">Žuto upozorenje kad do servisa po kilometrima ostane toliko ili manje; crveno kad je servis prekoračen. Vrijedi za administratora i vozače.</p></div></div>' +
     '<div class="card"><div class="card-head"><h3>Moduli <span class="muted" style="font-weight:400">· ' + mods.filter((m) => ctx.enabled(m.id)).length + ' od ' + mods.length + ' uključeno</span></h3></div><p class="sec" style="margin:0 0 14px">Isključeni modul nestaje iz izbornika svih korisnika tvrtke, a podaci ostaju spremljeni.</p>' +
       GROUPS.map(([gid, glabel]) => { const ms = mods.filter((m) => (m.group || "") === gid); return ms.length ? '<div class="mod-group-title">' + esc(glabel || "Ostalo") + '</div><div class="mod-grid">' + ms.map((m) => { const on = ctx.enabled(m.id); return '<div class="card mod-card ' + (on ? "" : "off") + '"><span class="icon-tile">' + icon(m.icon, "icon-md") + '</span><div class="grow"><div class="t" style="font-weight:600">' + esc(m.title) + '</div><div class="muted" style="font-size:13px;margin:2px 0 10px">' + esc(m.desc || "") + '</div><button class="chip ' + (on ? "on" : "") + '" data-act="mod-toggle" data-id="' + m.id + '" aria-pressed="' + on + '">' + (on ? "Uključen" : "Isključen") + '</button></div></div>'; }).join("") + '</div>' : ""; }).join("") + '</div>'
   ) : '<div class="card"><div class="card-head"><h3>Moj profil</h3></div><dl class="kv"><dt>Ime</dt><dd>' + esc(store.user.name) + '</dd><dt>Korisničko ime</dt><dd class="mono">' + esc(store.user.username || "") + '</dd><dt>Poslovnica</dt><dd>' + esc(ctx.branchName(store.user.branchId)) + '</dd></dl><p class="muted" style="margin-bottom:0">Lozinku mijenja administrator tvrtke.</p></div>';

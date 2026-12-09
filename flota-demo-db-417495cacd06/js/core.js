@@ -17,6 +17,10 @@ const ctx = {
   rerender: () => render(),
   enabled: (id) => moduleOn(id),
   get warnDays() { return store.tenant.settings?.warnDays ?? 30; },
+  /** Km prije sljedećeg servisa kad se javlja upozorenje (Postavke › Vozni park); zadano 1500 km. */
+  get serviceWarnKm() { const n = +store.tenant.settings?.serviceWarnKm; return Number.isFinite(n) && n >= 0 && store.tenant.settings?.serviceWarnKm !== null && store.tenant.settings?.serviceWarnKm !== "" ? n : 1500; },
+  /** Vozila koja vozi prijavljeni vozač (stalno zadužena njemu). */
+  myVehicles() { return this.vehicles().filter((v) => v.driverId === store.user.id); },
   vehicles: () => store.col("vozila"),
   allVehicles: () => store.raw("vozila"),
   /** Vrste vozila po tvrtki (Postavke › Vozni park); zadano Dostavno, Teretno, Osobno. */
@@ -340,6 +344,7 @@ document.addEventListener("click", (e) => {
   const g = e.target.closest("[data-go]");
   if (g) { e.preventDefault(); ctx.nav(g.dataset.go); }
 });
+document.addEventListener("change", (e) => { const a = e.target.closest("[data-change]"); if (a && handlers[a.dataset.change]) handlers[a.dataset.change](a, e); });
 document.addEventListener("input", (e) => { const a = e.target.closest("[data-input]"); if (a && handlers[a.dataset.input]) handlers[a.dataset.input](a, e); });
 window.addEventListener("hashchange", render);
 
