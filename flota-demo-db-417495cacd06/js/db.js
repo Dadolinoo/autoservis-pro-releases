@@ -29,29 +29,33 @@ export async function usersFn(body) {
   return j;
 }
 
-async function all(q) {
+async function all(q, signal) {
   const out = [];
   for (let from = 0; ; from += 1000) {
+    if (signal?.aborted) return null;
     const { data, error } = await q().range(from, from + 999);
     if (error) throw error;
     out.push(...data); if (data.length < 1000) return out;
+    if (signal?.aborted) return null;
   }
 }
 
 /** Sve što prijavljeni korisnik smije vidjeti (RLS odlučuje). */
-export async function fetchAll(userId) {
+export async function fetchAll(userId, signal) {
   const c = client();
-  const { data: me, error: e1 } = await c.from("flota_members").select("*").eq("user_id", userId).maybeSingle();
+  let mq = c.from("flota_members").select("*").eq("user_id", userId);
+  const { data: me, error: e1 } = await mq.maybeSingle();
   if (e1) throw e1;
   if (!me) { const e = new Error("Korisnik nije povezan ni s jednom tvrtkom."); e.noMember = true; throw e; }
   if (!me.active) { const e = new Error("Prijava je isključena. Javi se administratoru."); e.noMember = true; throw e; }
   const [company, members, branches, vehicles, records] = await Promise.all([
     c.from("flota_companies").select("*").eq("id", me.company_id).single().then((r) => { if (r.error) throw r.error; return r.data; }),
-    all(() => c.from("flota_members").select("user_id, username, name, role, active, branch_id").order("name")),
-    all(() => c.from("flota_branches").select("*").order("sort").order("name")),
-    all(() => c.from("flota_vehicles").select("*").order("id")),
-    all(() => c.from("flota_records").select("*").order("updated_at", { ascending: false })),
+    all(() => c.from("flota_members").select("user_id, username, name, role, active, branch_id").order("name"), signal),
+    all(() => c.from("flota_branches").select("*").order("sort").order("name"), signal),
+    all(() => c.from("flota_vehicles").select("*").order("id"), signal),
+    all(() => c.from("flota_records").select("*").order("updated_at", { ascending: false }), signal),
   ]);
+  if ([members, branches, vehicles, records].includes(null)) return null; // odjava usred učitavanja
   return { me, company, members, branches, vehicles, records };
 }
 

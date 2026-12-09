@@ -179,18 +179,37 @@ ctx.on("nav-group", (el) => {
   try { localStorage.setItem(NAV_KEY, JSON.stringify(o)); } catch { /* nije bitno */ }
   render();
 });
+/* Demo gumbi za prijavu jednim klikom: SAMO demo build (putanja flota-demo-*), gdje deploy doda js/demo-login.js
+   koji postavi window.FLOTA_DEMO_LOGIN. U izvornom (pravom) buildu te datoteke nema, pa nema ni gumba.
+   Dopušteni su samo demo računi Ciak Auto – test (ciak.admin, ciak.vozac). */
+const DEMO_ALLOWED = { admin: "ciak.admin", driver: "ciak.vozac" };
+function demoAccounts() {
+  const d = globalThis.FLOTA_DEMO_LOGIN;
+  if (!d || typeof d !== "object") return null;
+  const ok = (x, u) => x && x.username === u && typeof x.password === "string" && x.password.length > 0;
+  return ok(d.admin, DEMO_ALLOWED.admin) && ok(d.driver, DEMO_ALLOWED.driver) ? d : null;
+}
+function demoButtons() {
+  return '<div class="demo-login" id="demo-login"><p class="demo-login-note">Demo za prezentaciju · Ciak Auto – test</p>' +
+    '<button type="button" class="btn btn-primary btn-block demo-btn" data-demo="admin">' + icon("shield-check", "icon-md") + '<span><b>Uđi kao admin</b><small>Pregled poslovnica, vozila, rokova</small></span></button>' +
+    '<button type="button" class="btn btn-block demo-btn demo-btn-driver" data-demo="driver">' + icon("user-round", "icon-md") + '<span><b>Uđi kao vozač</b><small>Upis kilometara i goriva s računom</small></span></button>' +
+    '<div class="login-err demo-err" role="alert"></div></div>';
+}
 /* ---------- Prijava, poslovnice, sinkronizacija ---------- */
 function renderLogin(err = "") {
   const root = document.getElementById("root");
   const act = location.hash.startsWith("#/aktivacija");
+  const demo = !act && demoAccounts() !== null;
   document.title = (act ? "Nova tvrtka" : "Prijava") + " · DH-Logix Flota";
   const f = (id, label, type = "text", extra = "") => '<div class="form-group"><label class="form-label" for="' + id + '">' + label + '</label><input class="input" id="' + id + '" type="' + type + '" ' + extra + '></div>';
   root.innerHTML = '<div class="login-wrap"><div class="card login-card">' +
     '<div class="login-brand"><div class="sidebar-brand-logo">' + icon("truck", "icon-lg") + '</div><div><div class="sidebar-brand-title">DH-Logix Flota</div><div class="sidebar-brand-subtitle">' + (act ? "Prva prijava nove tvrtke" : "Prijava u vozni park") + '</div></div></div>' +
     (act ? '<form id="act-form" autocomplete="off">' + f("ac-code", "Pozivni kod (dobivate od DH-Logixa)") + f("ac-company", "Naziv tvrtke") + f("ac-city", "Grad") + f("ac-name", "Vaše ime i prezime") + f("ac-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username"') + f("ac-pass", "Lozinka (najmanje 8 znakova)", "password", 'autocomplete="new-password"') +
       '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn btn-primary btn-large btn-block" type="submit">' + icon("check") + ' Otvori tvrtku</button><p class="muted login-alt"><a href="#/">Natrag na prijavu</a></p></form>'
-    : '<form id="login-form">' + f("li-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username" spellcheck="false"') + f("li-pass", "Lozinka", "password", 'autocomplete="current-password"') +
-      '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn btn-primary btn-large btn-block" type="submit">' + icon("log-out") + ' Prijava</button><p class="muted login-alt">Prijavu otvara administrator vaše tvrtke. Nova tvrtka? <a href="#/aktivacija">Upišite pozivni kod</a></p></form>') +
+    : (demo ? demoButtons() + '<details class="login-other"' + (err ? " open" : "") + '><summary>Prijava drugim računom</summary>' : "") +
+      '<form id="login-form">' + f("li-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username" spellcheck="false"') + f("li-pass", "Lozinka", "password", 'autocomplete="current-password"') +
+      '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn ' + (demo ? "btn-secondary" : "btn-primary") + ' btn-large btn-block" type="submit">' + icon("log-out") + ' Prijava</button><p class="muted login-alt">Prijavu otvara administrator vaše tvrtke. Nova tvrtka? <a href="#/aktivacija">Upišite pozivni kod</a></p></form>' +
+      (demo ? "</details>" : "")) +
     '</div><div class="app-footer" style="text-align:center">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana. · ' + esc(APP_VERSION) + '</div></div>';
   const lf = document.getElementById("login-form");
   if (lf) lf.addEventListener("submit", async (e) => {
@@ -198,6 +217,12 @@ function renderLogin(err = "") {
     try { const ses = await db.signIn(document.getElementById("li-user").value, document.getElementById("li-pass").value); await boot(ses); }
     catch (er) { renderLogin(er.message); }
   });
+  root.querySelectorAll(".demo-btn").forEach((b) => b.addEventListener("click", async () => {
+    const acc = demoAccounts()?.[b.dataset.demo]; if (!acc) return;
+    root.querySelectorAll(".demo-btn").forEach((x) => { x.disabled = true; });
+    try { const ses = await db.signIn(acc.username, acc.password); await boot(ses); }
+    catch (er) { root.querySelectorAll(".demo-btn").forEach((x) => { x.disabled = false; }); const e2 = root.querySelector(".demo-err"); if (e2) e2.textContent = er.message || "Prijava nije uspjela."; }
+  }));
   const af = document.getElementById("act-form");
   if (af) af.addEventListener("submit", async (e) => {
     e.preventDefault(); const v = (id) => document.getElementById(id).value; const btn = af.querySelector("button"); btn.disabled = true;
@@ -250,17 +275,20 @@ function hydratePhotos() {
   });
 }
 
+let syncTimer = null, lastSig = "";
+let loadCtl = null;
 ctx.on("branch-filter", (el) => { store.setBranchFilter(el.value); render(); });
-ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : "Za ponovnu prijavu trebat će korisničko ime i lozinka.", okLabel: "Odjava", danger: true, onOk: async () => {
+ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : (demoAccounts() ? "Vratit ćete se na ekran za prijavu." : "Za ponovnu prijavu trebat će korisničko ime i lozinka."), okLabel: "Odjava", danger: true, onOk: async () => {
   if (store.pending) { await db.flush(store.meta.companyId); if (store.pending) { toast("Izmjene još nisu poslane. Spoji se na internet pa probaj ponovno."); return; } }
-  const uid = store.meta?.userId; await db.signOut(); if (uid) store.forget(uid); store.clear(); location.hash = "#/"; render();
+  const uid = store.meta?.userId; loadCtl?.abort(); loadCtl = null; await db.signOut(); if (uid) store.forget(uid); store.clear(); lastSig = ""; clearInterval(syncTimer); syncTimer = null; location.hash = "#/"; render();
 } }));
 
 /* ---------- Učitavanje i sinkronizacija ---------- */
-let syncTimer = null, lastSig = "";
 const sigOf = (rows) => rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
 async function pull(userId) {
-  const rows = await db.fetchAll(userId);
+  const ctl = loadCtl;
+  const rows = await db.fetchAll(userId, ctl?.signal);
+  if (!rows || ctl !== loadCtl) return false; // odjava usred učitavanja: ne vraćaj podatke
   const sig = sigOf(rows);
   if (sig !== lastSig) { lastSig = sig; store.init(rows, rows.me); return true; }
   return false;
@@ -268,7 +296,9 @@ async function pull(userId) {
 async function sync({ quiet = true } = {}) {
   if (!store.ready || !navigator.onLine) { refreshChip(); return; }
   const m = store.meta;
+  const ctl = loadCtl;
   const sent = await db.flush(m.companyId, () => toast("Izmjena nije spremljena u oblak: nemate ovlasti."));
+  if (ctl !== loadCtl || !store.ready) { refreshChip(); return; }
   refreshChip();
   const busy = document.querySelector(".modal-overlay.show") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   if (busy) return;
@@ -276,10 +306,13 @@ async function sync({ quiet = true } = {}) {
 }
 async function boot(ses) {
   const uid = ses.user.id;
+  loadCtl?.abort(); loadCtl = new AbortController();
   const cached = store.cached(uid);
   if (cached) { store.init(cached.rows, cached.me); lastSig = sigOf(cached.rows); render(); }
+  const ctl = loadCtl;
   try { await pull(uid); }
   catch (e) {
+    if (ctl !== loadCtl) return; // odjava usred prve prijave
     if (e.noMember) { await db.signOut(); store.forget(uid); store.clear(); return renderLogin(e.message); }
     if (!cached) return renderLogin(navigator.onLine ? "Podaci se ne mogu učitati. Pokušaj ponovno." : "Nema veze s internetom. Prva prijava treba vezu.");
   }

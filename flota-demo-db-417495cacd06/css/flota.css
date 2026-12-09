@@ -319,3 +319,20 @@ a.plate:hover{color:var(--text-accent)}
 .empty-state{text-align:center;padding:36px 20px}.empty-state .icon-tile{margin:0 auto 10px}
 .row-actions{white-space:nowrap}
 @media (max-width:760px){.branch-pick{max-width:130px}.topbar-right{gap:6px}}
+
+/* Demo gumbi za prijavu (samo demo build na putanji flota-demo-*) */
+.demo-login{display:flex;flex-direction:column;gap:12px;margin-bottom:6px}
+.demo-login-note{margin:0 0 2px;text-align:center;font-size:12.5px;letter-spacing:.02em;color:var(--text-muted, #64748b)}
+.demo-btn{display:flex;align-items:center;justify-content:flex-start;gap:14px;min-height:68px;padding:12px 18px;border-radius:16px;text-align:left;font-size:16px}
+.demo-btn span{display:flex;flex-direction:column;gap:2px}
+.demo-btn b{font-size:17px;font-weight:700}
+.demo-btn small{font-size:12.5px;font-weight:500;opacity:.85}
+.demo-btn .icon-md{width:26px;height:26px;flex:none}
+.demo-btn-driver{background:var(--card-bg-solid, #fff);border:1.5px solid var(--primary-border);color:var(--text-primary, #0f172a)}
+.demo-btn-driver:hover{background:var(--primary-soft)}
+.demo-btn:disabled{opacity:.6;cursor:progress}
+.demo-err:empty{display:none}
+.login-other{margin-top:14px;border-top:1px solid var(--border-color, rgba(100,116,139,.2));padding-top:10px}
+.login-other>summary{cursor:pointer;text-align:center;font-size:13.5px;color:var(--text-accent);list-style:none;padding:6px 0}
+.login-other>summary::-webkit-details-marker{display:none}
+.login-other[open]>summary{margin-bottom:10px}
