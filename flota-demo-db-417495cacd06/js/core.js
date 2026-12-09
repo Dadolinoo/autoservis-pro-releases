@@ -94,7 +94,7 @@ const pageBadge = (p) => { try { return p.badge?.(ctx) || 0; } catch { return 0;
 
 function render() {
   alertCache = null;
-  if (!store.ready) return renderLogin();
+  if (!store.ready) { const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
   applyBrand();
   const root = document.getElementById("root");
   const role = store.role;
