@@ -1,0 +1,490 @@
+[
+ {
+  "name": "Benkovac",
+  "address": "Ulica kralja Dmitra Zvonimira 20",
+  "postal": "23420",
+  "city": "Benkovac",
+  "phone": "+385 23 551 339",
+  "hours": "Pon - Pet: 07:30-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Biograd na moru",
+  "address": "Braće Radić 21",
+  "postal": "23210",
+  "city": "Biograd na moru",
+  "phone": "+385 23 629 966",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Bjelovar",
+  "address": "Vladimira Nazora 11",
+  "postal": "43000",
+  "city": "Bjelovar",
+  "phone": "+385 43 247 747",
+  "hours": "Pon - Pet: 07:30-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Čakovec",
+  "address": "Neumannova 4",
+  "postal": "40000",
+  "city": "Čakovec",
+  "phone": "+385 40 644 213",
+  "hours": "Pon - Pet: 06:00-18:00 · Sub: 07:00-12:00"
+ },
+ {
+  "name": "Čavle",
+  "address": "Bujanovo 10",
+  "postal": "51219",
+  "city": "Čavle",
+  "phone": "+385 51 629 913",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Čazma",
+  "address": "Kralja Tomislava 5",
+  "postal": "43240",
+  "city": "Čazma",
+  "phone": "+385 43 227 305",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Daruvar",
+  "address": "Preradovićeva 39",
+  "postal": "43500",
+  "city": "Daruvar",
+  "phone": "+385 43 334 888",
+  "hours": "Pon - Pet: 07:30-19:00 · Sub: 07:30-13:00"
+ },
+ {
+  "name": "Donji Miholjac",
+  "address": "Vukovarska 27",
+  "postal": "31540",
+  "city": "Donji Miholjac",
+  "phone": "+385 31 630 929",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Dubrovnik",
+  "address": "Prijevor Donji 2A",
+  "postal": "20000",
+  "city": "Dubrovnik",
+  "phone": "+385 20 642 765",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Dugo Selo",
+  "address": "Josipa Zorića 106",
+  "postal": "10370",
+  "city": "Dugo Selo",
+  "phone": "+385 1 2755 064",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Đakovo",
+  "address": "Vladimira Nazora 35",
+  "postal": "31400",
+  "city": "Đakovo",
+  "phone": "+385 31 376 399",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Garešnica",
+  "address": "Petra Svačića 3",
+  "postal": "43280",
+  "city": "Garešnica",
+  "phone": "+385 43 445 393",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Gornji Stupnik",
+  "address": "Gornjostupnička 96",
+  "postal": "10255",
+  "city": "Gornji Stupnik",
+  "phone": "+385 1 6449 392",
+  "hours": "Pon - Pet: 07:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Gospić",
+  "address": "IX. Gardijske brigade HV Vukovi 7",
+  "postal": "53000",
+  "city": "Gospić",
+  "phone": "+385 53 658 145",
+  "hours": "Pon - Pet: 08:00-17:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Gruda",
+  "address": "Gruda 2A",
+  "postal": "20215",
+  "city": "Gruda",
+  "phone": "+385 20 312 898",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Imotski",
+  "address": "Glavina Donja 337",
+  "postal": "21260",
+  "city": "Imotski",
+  "phone": "",
+  "hours": "Pon - Pet: 07:00-18:00 · Sub: 07:00-13:00"
+ },
+ {
+  "name": "Jastrebarsko",
+  "address": "Trešnjevka 45",
+  "postal": "10450",
+  "city": "Jastrebarsko",
+  "phone": "+385 1 647 0695",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Karlovac",
+  "address": "Zagrebačka ulica – odvojak I br. 1",
+  "postal": "47000",
+  "city": "Karlovac",
+  "phone": "+385 47 613 140",
+  "hours": "Pon - Pet: 07:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Knin",
+  "address": "Zvonimirova 23",
+  "postal": "22300",
+  "city": "Knin",
+  "phone": "+385 22 203 932",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Koprivnica",
+  "address": "Bjelovarska cesta 18",
+  "postal": "48000",
+  "city": "Koprivnica",
+  "phone": "+385 48 529 613",
+  "hours": "Pon - Pet: 06:00-18:00 · Sub: 07:00-12:00"
+ },
+ {
+  "name": "Korčula",
+  "address": "Ulica 3, broj 29A",
+  "postal": "20260",
+  "city": "Korčula",
+  "phone": "+385 20 612 711",
+  "hours": "Pon - Pet: 08:00-17:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Križevci",
+  "address": "Koruška 5",
+  "postal": "48260",
+  "city": "Križevci",
+  "phone": "+385 48 714 522",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-12:00"
+ },
+ {
+  "name": "Kutina",
+  "address": "Kneza Ljudevita Posavskog 3",
+  "postal": "44320",
+  "city": "Kutina",
+  "phone": "+385 91 4567 523",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Makarska",
+  "address": "Vukovarska ulica 74",
+  "postal": "21300",
+  "city": "Makarska",
+  "phone": "+385 21 669 530",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Metković",
+  "address": "Splitska 54",
+  "postal": "20350",
+  "city": "Metković",
+  "phone": "+385 20 688 874",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Našice",
+  "address": "J.J. Strossmayera 78",
+  "postal": "31500",
+  "city": "Našice",
+  "phone": "+385 31 617 307",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Novi Marof",
+  "address": "Varaždinska ulica 57",
+  "postal": "42220",
+  "city": "Novi Marof",
+  "phone": "+385 42 205 454",
+  "hours": "Pon - Pet: 08:00-16:00 · Sub: 08:00-12:00"
+ },
+ {
+  "name": "Ogulin",
+  "address": "Otok Oštarski 50H",
+  "postal": "47300",
+  "city": "Ogulin",
+  "phone": "+385 47 640 288",
+  "hours": "Pon - Pet: 08:00-17:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Osijek 1",
+  "address": "Josipa Huttlera 45",
+  "postal": "31000",
+  "city": "Osijek",
+  "phone": "+385 31 500 052",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Osijek 2",
+  "address": "Drinska 33",
+  "postal": "31000",
+  "city": "Osijek",
+  "phone": "+385 31 273 250",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Osijek 3",
+  "address": "Jablanova 51",
+  "postal": "31000",
+  "city": "Osijek",
+  "phone": "+385 31 333 933",
+  "hours": "Pon - Pet: 07:30-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Otočac",
+  "address": "Kralja Zvonimira 75",
+  "postal": "53220",
+  "city": "Otočac",
+  "phone": "+385 53 658 212",
+  "hours": "Pon - Pet: 07:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Poreč",
+  "address": "Ul. Mate Vlašića 26/28",
+  "postal": "52440",
+  "city": "Poreč",
+  "phone": "+385 52 771 393",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Požega",
+  "address": "Njemačka 21",
+  "postal": "34000",
+  "city": "Požega",
+  "phone": "+385 34 273 555",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Pula",
+  "address": "Dukićeva 15",
+  "postal": "52100",
+  "city": "Pula",
+  "phone": "+385 52 212 000",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Rijeka",
+  "address": "Marinići 182C",
+  "postal": "51000",
+  "city": "Viškovo",
+  "phone": "+385 51 401 796",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Samobor",
+  "address": "Svetonedeljska 19",
+  "postal": "10430",
+  "city": "Samobor",
+  "phone": "+385 1 3325 560",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Sesvete",
+  "address": "Zagrebačka cesta 63",
+  "postal": "10360",
+  "city": "Sesvete",
+  "phone": "+385 1 3381 715",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Sinj",
+  "address": "Brnaze 176A",
+  "postal": "21230",
+  "city": "Sinj",
+  "phone": "+385 21 837 113",
+  "hours": "Pon - Pet: 07:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Sisak",
+  "address": "Zagrebačka 48",
+  "postal": "44000",
+  "city": "Sisak",
+  "phone": "+385 44 570 296",
+  "hours": "Pon - Pet: 08:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Slatina",
+  "address": "Trg Ruđera Boškovića 16b",
+  "postal": "33520",
+  "city": "Slatina",
+  "phone": "+385 33 400 900",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Slavonski Brod 1",
+  "address": "Županjska ulica 81",
+  "postal": "35000",
+  "city": "Slavonski Brod",
+  "phone": "+385 35 638 590",
+  "hours": "Pon - Pet: 07:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Slavonski Brod 2",
+  "address": "Trešnjica 1",
+  "postal": "35000",
+  "city": "Slavonski Brod",
+  "phone": "+385 35 637 956",
+  "hours": "Pon - Pet: 07:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Split",
+  "address": "Željezničarska ulica 1",
+  "postal": "21000",
+  "city": "Split",
+  "phone": "+385 21 681 910",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Šibenik",
+  "address": "Put Bioca 2",
+  "postal": "22000",
+  "city": "Šibenik",
+  "phone": "+385 22 332 707",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Trogir",
+  "address": "Pantan 7",
+  "postal": "21220",
+  "city": "Trogir",
+  "phone": "+385 21 882 279",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Valpovo",
+  "address": "Osiječka 37",
+  "postal": "31550",
+  "city": "Valpovo",
+  "phone": "+385 31 333 121",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Varaždin",
+  "address": "Ul. braće Krajanski 15",
+  "postal": "42000",
+  "city": "Varaždin",
+  "phone": "+385 42 350 680",
+  "hours": "Pon - Pet: 06:00-18:00 · Sub: 07:00-12:00"
+ },
+ {
+  "name": "Velika Gorica",
+  "address": "Sajmišna cesta 13",
+  "postal": "10410",
+  "city": "Velika Gorica",
+  "phone": "+385 1 6221 010",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Vinkovci",
+  "address": "H.V. Hrvatinića 85",
+  "postal": "32100",
+  "city": "Vinkovci",
+  "phone": "+385 32 490 700",
+  "hours": "Pon - Pet: 07:00-18:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Virovitica",
+  "address": "Ul. Josipa Jurja Strossmayera 25",
+  "postal": "33000",
+  "city": "Virovitica",
+  "phone": "+385 33 725 868",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Vrbovec",
+  "address": "Zagrebačka 21",
+  "postal": "10340",
+  "city": "Vrbovec",
+  "phone": "+385 1 2791 470",
+  "hours": "Pon - Pet: 07:30-19:00 · Sub: 07:30-14:00"
+ },
+ {
+  "name": "Vukovar 1",
+  "address": "Kudeljarska 12",
+  "postal": "32000",
+  "city": "Vukovar",
+  "phone": "+385 32 450 768",
+  "hours": "Pon - Pet: 07:00-18:00 · Sub: 07:00-13:00"
+ },
+ {
+  "name": "Vukovar 2",
+  "address": "Bogdanovačka 70",
+  "postal": "32000",
+  "city": "Vukovar",
+  "phone": "+385 32 500 996",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Zabok",
+  "address": "Matije Gupca 128",
+  "postal": "49210",
+  "city": "Zabok",
+  "phone": "+385 49 221 726",
+  "hours": "Pon - Pet: 08:00-19:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Zadar",
+  "address": "7. Domobranske pukovnije 1",
+  "postal": "23000",
+  "city": "Zadar",
+  "phone": "+385 23 630 190",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Zagreb Baštijanova",
+  "address": "Baštijanova 2",
+  "postal": "10000",
+  "city": "Zagreb",
+  "phone": "+385 1 3020 948",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Zagreb Jankomir",
+  "address": "Kovinska 4",
+  "postal": "10090",
+  "city": "Zagreb",
+  "phone": "+385 1 6886 601",
+  "hours": "Pon - Pet: 08:00-17:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Zagreb Novi Zagreb",
+  "address": "Oreškovićeva ulica 25",
+  "postal": "10020",
+  "city": "Zagreb",
+  "phone": "+385 1 2910 277",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Zaprešić",
+  "address": "Antuna Mihanovića 1",
+  "postal": "10290",
+  "city": "Zaprešić",
+  "phone": "+385 1 6471 930",
+  "hours": "Pon - Pet: 08:00-20:00 · Sub: 08:00-13:00"
+ },
+ {
+  "name": "Županja",
+  "address": "Braće Radića 39",
+  "postal": "32270",
+  "city": "Županja",
+  "phone": "+385 32 830 888",
+  "hours": "Pon - Pet: 07:00-19:00 · Sub: 08:00-13:00"
+ }
+]

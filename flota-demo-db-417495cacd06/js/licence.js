@@ -52,6 +52,7 @@ export async function checkKey(key, code) {
 const CK = (code) => "dh-logix-flota.licenca." + normCode(code);
 /** Povuci ključ iz registra (meko: bez veze vrijedi zadnji poznati). */
 export async function refreshLicence(code, { fetchImpl = fetch } = {}) {
+  if (globalThis.FLOTA_DEMO_MODE === "ogledni") return null; // ogledni način: bez mreže
   if (!validCode(code)) return null;
   try {
     const r = await fetchImpl(FN_REGISTRY, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify({ action: "keyForMachine", machineCode: code, program: "flota" }) });

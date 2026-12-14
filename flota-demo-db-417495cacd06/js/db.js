@@ -1,8 +1,14 @@
 /* Oblak: prijava (Supabase Auth), učitavanje podataka tvrtke i red čekanja izmjena (radi i bez veze, šalje kad se veza vrati). */
 import { SUPABASE_URL, SUPABASE_KEY, FN_USERS, LOGIN_DOMAIN, RECEIPT_BUCKET } from "./config.js";
+import * as demo from "./demo.js";
+
+/** Ogledni način (samo demo kopija s js/demo-mode.js): sve ostaje u pregledniku, nema veze s bazom (FLT-008). */
+export const isDemo = demo.IS_DEMO;
+export async function demoSignIn(role) { if (!isDemo) throw new Error("Nije ogledni način."); return demo.signInAs(role); }
 
 let sb = null;
 export function client() {
+  if (isDemo) throw new Error("Ogledni način nema vezu s bazom.");
   if (!sb) {
     const lib = globalThis.supabase;
     if (!lib?.createClient) throw new Error("Supabase klijent nije učitan.");
@@ -12,16 +18,18 @@ export function client() {
 }
 export const emailOf = (u) => String(u || "").trim().toLowerCase() + "@" + LOGIN_DOMAIN;
 
-export async function session() { const { data } = await client().auth.getSession(); return data.session || null; }
+export async function session() { if (isDemo) return demo.session(); const { data } = await client().auth.getSession(); return data.session || null; }
 export async function signIn(username, password) {
+  if (isDemo) throw new Error("U oglednom načinu ulazi se gumbom „Uđi kao admin” ili „Uđi kao vozač”.");
   const { data, error } = await client().auth.signInWithPassword({ email: emailOf(username), password });
   if (error) throw new Error(/invalid/i.test(error.message) ? "Pogrešno korisničko ime ili lozinka." : /fetch|network/i.test(error.message) ? "Nema veze s internetom." : "Prijava nije uspjela.");
   return data.session;
 }
-export async function signOut() { try { await client().auth.signOut(); } catch { /* bez veze: lokalno ipak odjavi */ } }
+export async function signOut() { if (isDemo) return demo.signOut(); try { await client().auth.signOut(); } catch { /* bez veze: lokalno ipak odjavi */ } }
 
 /** Poziv edge funkcije flota-users (korisnici tvrtke). */
 export async function usersFn(body) {
+  if (isDemo) return demo.usersFn(body);
   const s = await session();
   const r = await fetch(FN_USERS, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + (s?.access_token || SUPABASE_KEY) }, body: JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* prazno */ }
@@ -42,6 +50,7 @@ async function all(q, signal) {
 
 /** Sve što prijavljeni korisnik smije vidjeti (RLS odlučuje). */
 export async function fetchAll(userId, signal) {
+  if (isDemo) return signal?.aborted ? null : demo.fetchAll(userId);
   const c = client();
   let mq = c.from("flota_members").select("*").eq("user_id", userId);
   const { data: me, error: e1 } = await mq.maybeSingle();
@@ -85,6 +94,7 @@ let flushing = null;
 /** Pošalji red čekanja. Mrežna greška = stani i pokušaj kasnije; odbijeno (RLS) = makni iz reda i javi. */
 export function flush(companyId, onRejected) {
   if (flushing) return flushing;
+  if (isDemo) { flushing = demo.flush(outbox).finally(() => { flushing = null; }); return flushing; }
   flushing = (async () => {
     const c = client(); let sent = 0;
     while (outbox.list.length) {
@@ -108,6 +118,7 @@ export function flush(companyId, onRejected) {
 
 /* ---------- Fotografije računa (privatni bucket, putanja tvrtka/korisnik/datoteka) ---------- */
 export async function uploadReceipt(companyId, userId, blob) {
+  if (isDemo) return demo.uploadReceipt(companyId, userId, blob);
   const path = companyId + "/" + userId + "/" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
   const { error } = await client().storage.from(RECEIPT_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
@@ -115,6 +126,7 @@ export async function uploadReceipt(companyId, userId, blob) {
 }
 const urlCache = new Map();
 export async function receiptUrl(path) {
+  if (isDemo) return demo.receiptUrl(path);
   const hit = urlCache.get(path); if (hit && hit.exp > Date.now()) return hit.url;
   const { data, error } = await client().storage.from(RECEIPT_BUCKET).createSignedUrl(path, 3600);
   if (error) throw error;
