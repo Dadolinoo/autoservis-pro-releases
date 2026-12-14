@@ -34,7 +34,7 @@ export default {
     const wrong = tenant.id === "t1" ? [4, 9] : [2];     // vozila koja još voze krivu sezonu
     const shallow = tenant.id === "t1" ? { 7: 2.4, 12: 1.4 } : { 4: 2.6 };
     data.vozila.forEach((v, i) => {
-      const heavy = v.type === "Kamion";
+      const heavy = /teret|kamion/i.test(v.type || "");
       const brand = BRANDS[(i * 2) % BRANDS.length], size = SIZES[v.type] || SIZES.Kombi;
       const dm = Math.round((heavy ? 7 + rnd() * 5 : 4.2 + rnd() * 4) * 10) / 10, ds = Math.round((heavy ? 7 + rnd() * 4 : 4.5 + rnd() * 3.5) * 10) / 10;
       const mountSeason = wrong.includes(i) ? other : season;

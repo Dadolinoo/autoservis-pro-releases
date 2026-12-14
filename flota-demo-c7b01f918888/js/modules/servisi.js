@@ -38,7 +38,7 @@ export default {
     for (const v of ctx.vehicles()) {
       const last = latest(v.id); if (!last) continue;
       if (last.nextDate) { const d = daysUntil(last.nextDate); if (d <= ctx.warnDays) out.push({ id: last.id + "-d", severity: d < 0 ? "danger" : "warning", vehicleId: v.id, sortKey: d, module: "servisi", icon: "wrench", href: "vozilo/" + v.id, title: `Servis — ${v.plate}`, text: `Sljedeći servis ${fmtDate(last.nextDate)} (${relDays(d)}).` }); }
-      if (last.nextKm) { const left = last.nextKm - v.km; if (left <= 1500) out.push({ id: last.id + "-k", severity: left <= 0 ? "danger" : "warning", vehicleId: v.id, sortKey: left <= 0 ? -1 : 25, module: "servisi", icon: "gauge", href: "vozilo/" + v.id, title: `Servis po kilometrima — ${v.plate}`, text: left <= 0 ? `Prekoračeno za ${fmtKm(-left)}.` : `Do servisa je preostalo još ${fmtKm(left)}.` }); }
+      if (last.nextKm) { const left = last.nextKm - v.km; if (left <= ctx.serviceWarnKm) out.push({ id: last.id + "-k", severity: left <= 0 ? "danger" : "warning", vehicleId: v.id, sortKey: left <= 0 ? -1 : 25, module: "servisi", icon: "gauge", href: "vozilo/" + v.id, title: `Servis po kilometrima — ${v.plate}`, text: left <= 0 ? `Prekoračeno za ${fmtKm(-left)}.` : `Do servisa je preostalo još ${fmtKm(left)}.` }); }
     }
     return out;
   },

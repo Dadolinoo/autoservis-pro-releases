@@ -76,7 +76,7 @@ export function fieldHtml(f) {
     input = `<label class="photo-pick" id="${id}-l"><input type="file" accept="image/*" capture="environment" name="${f.name}" data-photo>
       <span class="icon-tile">${icon("camera", "icon-md")}</span><span class="grow"><b>${esc(f.pickLabel || "Dodaj fotografiju")}</b><br><span class="muted" style="font-size:13px">Otvori kameru ili odaberi sliku</span></span></label>`;
   } else if (f.type === "file") {
-    input = `<label class="photo-pick"><input type="file" name="${f.name}" data-file><span class="icon-tile">${icon("file-up", "icon-md")}</span><span class="grow"><b data-fname>Odaberi datoteku</b><br><span class="muted" style="font-size:13px">Demo: sprema se samo naziv datoteke</span></span></label>`;
+    input = `<label class="photo-pick"><input type="file" name="${f.name}" data-file><span class="icon-tile">${icon("file-up", "icon-md")}</span><span class="grow"><b data-fname>Odaberi datoteku</b><br><span class="muted" style="font-size:13px">Sprema se naziv i veličina datoteke</span></span></label>`;
   } else {
     input = `<input class="input" id="${id}" name="${f.name}" type="${f.type || "text"}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ""} ${f.min != null ? `min="${f.min}"` : ""} ${f.inputmode ? `inputmode="${f.inputmode}"` : ""} placeholder="${esc(f.placeholder || "")}" ${f.required ? "required" : ""} autocomplete="off">`;
   }

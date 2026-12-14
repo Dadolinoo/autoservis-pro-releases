@@ -3,7 +3,7 @@ import { ICONS } from "./icons.js";
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const icon = (name, cls = "icon-sm") =>
   `<svg class="lucide ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS["circle-alert"]}</svg>`;
-export const uid = (p = "id") => p + "-" + Math.random().toString(36).slice(2, 9);
+export const uid = (p = "id") => { const a = new Uint8Array(9); crypto.getRandomValues(a); return p + "-" + Array.from(a, (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); };
 
 export const DAY = 86400000;
 export const startOfDay = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -73,3 +73,8 @@ export function downloadCSV(name, rows) {
   a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
+
+/** dataURL → Blob (za slanje fotografije računa u oblak). */
+export function dataUrlBlob(u) { const [h, b] = u.split(","); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: (h.match(/data:([^;]+)/) || [])[1] || "image/jpeg" }); }
+/** Slika iz zapisa: dataURL izravno, fotografija iz oblaka (putanja u bucketu) preko potpisanog linka (data-receipt). */
+export const photoImg = (src, cls = "thumb") => !src ? "" : /^(data:|https?:)/.test(String(src)) ? `<img class="${cls}" src="${src}" alt="">` : `<img class="${cls}" data-receipt="${esc(src)}" alt="Račun" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`;

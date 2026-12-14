@@ -23,9 +23,11 @@ import pregled from "./pregled.js";
 import upozorenja from "./upozorenja.js";
 import vozac from "./vozac.js";
 import postavke from "./postavke.js";
+import poslovnice from "./poslovnice.js";
+import uvoz from "./uvoz.js";
 
 export const MODULES = [
-  vozila, rokovi, servisi, kilometraza, troskovi, kvarovi, dokumenti,
+  vozila, poslovnice, rokovi, servisi, kilometraza, troskovi, kvarovi, dokumenti,
   nalozi, rezervacije, primopredaja, stete, vozacirokovi, gume, potrosnja, kazne, servisveza,
-  pregled, upozorenja, vozac, postavke,
+  pregled, upozorenja, vozac, uvoz, postavke,
 ];

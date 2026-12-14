@@ -24,7 +24,7 @@ export default {
   seed({ data, tenant, rnd, today }) {
     const drivers = tenant.users.filter((u) => u.role === "driver");
     const routes = ROUTES[tenant.id] || ROUTES.t1;
-    const heavy = (v) => v.type === "Kamion";
+    const heavy = (v) => /teret|kamion/i.test(v.type || "");
     const out = [];
     data.vozila.forEach((v, vi) => {
       const pool = v.driverId ? [v.driverId] : drivers.map((d) => d.id);

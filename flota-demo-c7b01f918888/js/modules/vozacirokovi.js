@@ -21,7 +21,7 @@ export default {
       const v = data.vozila.find((x) => x.driverId === u.id);
       out.push({ userId: u.id, type: "vozacka", date: at(200 + Math.floor(rnd() * 2400)) });
       out.push({ userId: u.id, type: "lijecnicki", date: at(40 + Math.floor(rnd() * 650)) });
-      if (!v || v.type !== "Osobno") out.push({ userId: u.id, type: "tahograf", date: at(90 + Math.floor(rnd() * 1500)) });
+      if (!v || !/osob/i.test(v.type || "")) out.push({ userId: u.id, type: "tahograf", date: at(90 + Math.floor(rnd() * 1500)) });
     });
     const set = (uid, t, n) => { const r = out.find((x) => x.userId === uid && x.type === t); if (r) r.date = at(n); };
     if (tenant.id === "t1") { set("u-d2", "lijecnicki", 11); set("u-d3", "tahograf", 26); set("u-d5", "lijecnicki", -6); set("u-d1", "vozacka", 410); }

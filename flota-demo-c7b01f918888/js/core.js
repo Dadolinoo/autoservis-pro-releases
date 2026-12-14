@@ -1,9 +1,12 @@
 /* Jezgra DH-Logix Flote: registar modula, usmjeravanje, upozorenja, školjka (sidebar/topbar/donja navigacija).
    Modul se dodaje ili izbacuje samo u modules/index.js — jezgra ne poznaje pojedine module. */
-import { store, STATE_V } from "./store.js";
+import { store } from "./store.js";
+import * as db from "./db.js";
+import { refreshLicence, statusFor, statusText } from "./licence.js";
+import { APP_VERSION } from "./config.js";
 import { esc, icon, fmtNum, rng, todayISO, daysUntil, fromISO, iso, addDays } from "./util.js";
 import { MODULES } from "./modules/index.js";
-import { popup, closeAllModals, initGalleries } from "./ui.js";
+import { popup, closeAllModals, initGalleries, toast, confirmBox, showPhoto } from "./ui.js";
 
 const handlers = {};
 let alertCache = null;
@@ -14,13 +17,23 @@ const ctx = {
   rerender: () => render(),
   enabled: (id) => moduleOn(id),
   get warnDays() { return store.tenant.settings?.warnDays ?? 30; },
+  /** Km prije sljedećeg servisa kad se javlja upozorenje (Postavke › Vozni park); zadano 1500 km. */
+  get serviceWarnKm() { const n = +store.tenant.settings?.serviceWarnKm; return Number.isFinite(n) && n >= 0 && store.tenant.settings?.serviceWarnKm !== null && store.tenant.settings?.serviceWarnKm !== "" ? n : 1500; },
+  /** Vozila koja vozi prijavljeni vozač (stalno zadužena njemu). */
+  myVehicles() { return this.vehicles().filter((v) => v.driverId === store.user.id); },
   vehicles: () => store.col("vozila"),
+  allVehicles: () => store.raw("vozila"),
+  /** Vrste vozila po tvrtki (Postavke › Vozni park); zadano Dostavno, Teretno, Osobno. */
+  vehicleTypes() { const t = store.tenant.settings?.vehicleTypes; return Array.isArray(t) && t.length ? t : ["Dostavno", "Teretno", "Osobno"]; },
+  branches: () => store.raw("poslovnice").slice().sort((a, b) => (a.kind === "skladiste" ? -1 : 0) - (b.kind === "skladiste" ? -1 : 0) || (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name, "hr")),
+  branchName(id) { return store.raw("poslovnice").find((b) => b.id === id)?.name || "—"; },
+  branchOptions(empty = "— bez poslovnice —") { return [["", empty], ...this.branches().map((b) => [b.id, b.name])]; },
   vehicle: (id) => store.col("vozila").find((v) => v.id === id),
   vehicleLabel(id) { const v = this.vehicle(id); return v ? v.plate : "—"; },
   vehicleFull(id) { const v = this.vehicle(id); return v ? `${v.plate} · ${v.make} ${v.model}` : "—"; },
   userName(id) { return store.tenant.users.find((u) => u.id === id)?.name || "—"; },
   myVehicle() { return this.vehicles().find((v) => v.driverId === store.user.id); },
-  drivers: () => store.tenant.users.filter((u) => u.role === "driver"),
+  drivers: () => store.tenant.users.filter((u) => u.role === "driver" && u.active !== false && (!store.branchFilter || u.branchId === store.branchFilter)),
   driverOptions() { return this.drivers().map((u) => [u.id, u.name]); },
   vehicleOfDriver(id) { return this.vehicles().find((v) => v.driverId === id); },
   /** Vozila bez stalno zaduženog vozača = zajednička (mogu se rezervirati). */
@@ -50,43 +63,6 @@ export function moduleOn(id) {
   return !(store.tenant.disabledModules || []).includes(id);
 }
 export const activeModules = () => MODULES.filter((m) => moduleOn(m.id));
-
-/* ---------- Demo podaci: svaki modul sam sije svoje zbirke ---------- */
-const TENANTS = [
-  { id: "t1", name: "Primjer prijevoz d.o.o.", city: "Zagreb", seed: 11, size: 14,
-    users: [["u-admin", "Ivana Kovač", "admin"], ["u-d1", "Marko Horvat", "driver"], ["u-d2", "Petar Babić", "driver"], ["u-d3", "Luka Perić", "driver"], ["u-d4", "Ana Novak", "driver"], ["u-d5", "Josip Matić", "driver"], ["u-d6", "Tomislav Vuković", "driver"]] },
-  { id: "t2", name: "Demo Dostava j.d.o.o.", city: "Rijeka", seed: 29, size: 6,
-    users: [["u2-admin", "Mario Šarić", "admin"], ["u2-d1", "Karlo Jurić", "driver"], ["u2-d2", "Dino Knežević", "driver"]] },
-];
-const seedCtx = (tenant, def, salt = 0) => ({ tenant, data: tenant.data, rnd: rng(def.seed + salt), size: def.size, today: todayISO(), iso, addDays, fromISO });
-
-export function seedAll() {
-  const state = { v: STATE_V, session: { tenantId: "t1", userId: "u-admin" }, tenants: {} };
-  for (const t of TENANTS) {
-    const tenant = {
-      id: t.id, name: t.name, city: t.city, settings: { warnDays: 30 }, disabledModules: [], notices: [], data: {},
-      users: t.users.map(([id, name, role]) => ({ id, name, role })),
-    };
-    const sctx = seedCtx(tenant, t);
-    for (const m of MODULES) if (m.seed) Object.assign(tenant.data, m.seed(sctx) || {});
-    state.tenants[t.id] = tenant;
-  }
-  return state;
-}
-
-/** Migracija starijeg stanja: novi moduli (since > from) dobivaju demo podatke, stari upisi ostaju netaknuti. */
-export function migrate(state, from) {
-  for (const tenant of Object.values(state.tenants)) {
-    const def = TENANTS.find((t) => t.id === tenant.id) || { seed: 7, size: 6 };
-    tenant.data ||= {}; tenant.disabledModules ||= []; tenant.notices ||= [];
-    const sctx = seedCtx(tenant, def, 1000 + from);
-    for (const m of MODULES) {
-      if (!m.seed || (m.since || 1) <= from) continue;
-      const out = m.seed(sctx) || {};
-      for (const [k, val] of Object.entries(out)) if (tenant.data[k] === undefined) tenant.data[k] = val;
-    }
-  }
-}
 
 /* ---------- Usmjeravanje i navigacija ---------- */
 /** Skupine u izborniku administratora (stranica bez skupine ide na vrh). */
@@ -122,6 +98,8 @@ const pageBadge = (p) => { try { return p.badge?.(ctx) || 0; } catch { return 0;
 
 function render() {
   alertCache = null;
+  if (!store.ready) { const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
+  applyBrand();
   const root = document.getElementById("root");
   const role = store.role;
   const pages = pagesFor(role);
@@ -144,10 +122,10 @@ function render() {
   const bn = main.map(one).join("") + (rest.length ? `<button class="bn-item ${rest.some((p) => p.route === route) ? "on" : ""}" data-act="more">${icon("ellipsis")}<span>Više</span></button>` : "");
 
   root.innerHTML = `
-  <div class="demo-banner">DEMO s lokalnim primjernim podacima · test samo za Damira · ništa se ne šalje</div>
+  ${topBanner()}
   <div class="app"><div class="app-shell">
     <aside class="sidebar">
-      <div class="sidebar-brand"><div class="sidebar-brand-logo">${icon("truck", "icon-lg")}</div>
+      <div class="sidebar-brand">${brandLogo()}
         <div class="sidebar-brand-text"><div class="sidebar-brand-title">DH-Logix Flota</div><div class="sidebar-brand-subtitle">${esc(store.tenant.name)}</div></div></div>
       <nav class="sidebar-nav" aria-label="Izbornik">${navHtml}</nav>
       <div class="sidebar-footer">© 2026 DH-Logix, Damir Hranilović.<br>Sva prava pridržana.</div>
@@ -157,7 +135,8 @@ function render() {
         <div class="topbar-left"><div><div class="topbar-title">${esc(page.title)}</div><div class="topbar-subtitle mobile-only">${esc(store.tenant.name)}</div></div></div>
         <div class="topbar-right">
           ${role === "admin" && moduleOn("upozorenja") ? `<a class="icon-button" href="#/upozorenja" aria-label="Upozorenja">${icon("bell", "icon-md")}${alertCount ? `<span class="dot">${alertCount}</span>` : ""}</a>` : ""}
-          <button class="icon-button" data-act="switch" aria-label="Promijeni korisnika">${icon("repeat", "icon-md")}</button>
+          ${branchSelect(role)}${syncChip()}
+          <button class="icon-button" data-act="logout" aria-label="Odjava" title="Odjava">${icon("log-out", "icon-md")}</button>
           <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role === "admin" ? "Administrator" : "Vozač"}</span></div>
         </div>
       </header>
@@ -169,6 +148,7 @@ function render() {
   window.scrollTo(0, 0);
   document.title = `${page.title} · DH-Logix Flota`;
   maybeShowNotice();
+  hydratePhotos();
 }
 
 function safe(fn, page) {
@@ -184,9 +164,9 @@ function maybeShowNotice() {
   setTimeout(() => {
     popup({
       icon: n.icon || "triangle-alert", tone: n.tone || "warning", title: n.title, text: n.text,
-      actions: [{ label: "Kasnije" }, { label: "Otvori", primary: true, run: () => { n.read = true; store.save(); if (n.href) ctx.nav(n.href); } }],
+      actions: [{ label: "Kasnije" }, { label: "Otvori", primary: true, run: () => { if (n.href) ctx.nav(n.href); } }],
     });
-    n.read = true; store.save();
+    store.markRead(n.id);
   }, 350);
 }
 
@@ -203,22 +183,153 @@ ctx.on("nav-group", (el) => {
   try { localStorage.setItem(NAV_KEY, JSON.stringify(o)); } catch { /* nije bitno */ }
   render();
 });
-ctx.on("switch", () => {
-  import("./ui.js").then(({ modal }) => {
-    const ts = Object.values(store.state.tenants);
-    const m = modal({
-      title: "Demo prijava", body: `<p class="sec" style="margin-top:0">Prebaci se između tvrtki (multi-tenant) i uloga (administrator / vozač).</p>` +
-        ts.map((t) => `<div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 4px">${esc(t.name)}</div><div class="list">${t.users.map((u) => `<button class="list-item nav-item" style="padding:10px 12px;border-radius:10px" data-act="login" data-t="${t.id}" data-u="${u.id}"><span class="icon-tile">${icon(u.role === "admin" ? "shield-check" : "user-round", "icon-md")}</span><div class="grow" style="text-align:left"><div class="t">${esc(u.name)}</div><div class="s">${u.role === "admin" ? "Administrator" : "Vozač"}</div></div>${store.session.userId === u.id ? icon("check", "icon-md") : ""}</button>`).join("")}</div>`).join(""),
-    });
+/* Ogledni način (FLT-008): SAMO demo kopija za objavu (tools/make-demo.mjs doda js/demo-mode.js).
+   Gumbi ulaze u ogledne podatke u pregledniku, BEZ prijave i bez ikakve veze s bazom; u kodu nema nijednog računa ni lozinke.
+   U izvornom (pravom) buildu te datoteke nema, pa nema ni gumba. */
+const demoMode = () => db.isDemo === true;
+function demoButtons() {
+  return '<div class="demo-login" id="demo-login"><p class="demo-login-note">Demo za prezentaciju · ogledni podaci, bez prijave (ništa se ne šalje u oblak)</p>' +
+    '<button type="button" class="btn btn-primary btn-block demo-btn" data-demo="admin">' + icon("shield-check", "icon-md") + '<span><b>Uđi kao admin</b><small>Pregled poslovnica, vozila, rokova</small></span></button>' +
+    '<button type="button" class="btn btn-block demo-btn demo-btn-driver" data-demo="driver">' + icon("user-round", "icon-md") + '<span><b>Uđi kao vozač</b><small>Upis kilometara i goriva s računom</small></span></button>' +
+    '<div class="login-err demo-err" role="alert"></div></div>';
+}
+/* ---------- Prijava, poslovnice, sinkronizacija ---------- */
+function renderLogin(err = "") {
+  const root = document.getElementById("root");
+  const demo = demoMode();
+  const act = !demo && location.hash.startsWith("#/aktivacija");
+  document.title = (act ? "Nova tvrtka" : "Prijava") + " · DH-Logix Flota";
+  const f = (id, label, type = "text", extra = "") => '<div class="form-group"><label class="form-label" for="' + id + '">' + label + '</label><input class="input" id="' + id + '" type="' + type + '" ' + extra + '></div>';
+  root.innerHTML = '<div class="login-wrap"><div class="card login-card">' +
+    '<div class="login-brand"><div class="sidebar-brand-logo">' + icon("truck", "icon-lg") + '</div><div><div class="sidebar-brand-title">DH-Logix Flota</div><div class="sidebar-brand-subtitle">' + (act ? "Prva prijava nove tvrtke" : "Prijava u vozni park") + '</div></div></div>' +
+    (act ? '<form id="act-form" autocomplete="off">' + f("ac-code", "Pozivni kod (dobivate od DH-Logixa)") + f("ac-company", "Naziv tvrtke") + f("ac-city", "Grad") + f("ac-name", "Vaše ime i prezime") + f("ac-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username"') + f("ac-pass", "Lozinka (najmanje 8 znakova)", "password", 'autocomplete="new-password"') +
+      '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn btn-primary btn-large btn-block" type="submit">' + icon("check") + ' Otvori tvrtku</button><p class="muted login-alt"><a href="#/">Natrag na prijavu</a></p></form>'
+    : demo ? demoButtons() :
+      '<form id="login-form">' + f("li-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username" spellcheck="false"') + f("li-pass", "Lozinka", "password", 'autocomplete="current-password"') +
+      '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn ' + (demo ? "btn-secondary" : "btn-primary") + ' btn-large btn-block" type="submit">' + icon("log-out") + ' Prijava</button><p class="muted login-alt">Prijavu otvara administrator vaše tvrtke. Nova tvrtka? <a href="#/aktivacija">Upišite pozivni kod</a></p></form>') +
+    '</div><div class="app-footer" style="text-align:center">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana. · ' + esc(APP_VERSION) + '</div></div>';
+  const lf = document.getElementById("login-form");
+  if (lf) lf.addEventListener("submit", async (e) => {
+    e.preventDefault(); const btn = lf.querySelector("button"); btn.disabled = true;
+    try { const ses = await db.signIn(document.getElementById("li-user").value, document.getElementById("li-pass").value); await boot(ses); }
+    catch (er) { renderLogin(er.message); }
   });
-});
-ctx.on("login", (el) => {
-  closeAllModals();
-  store.switchTo(el.dataset.t, el.dataset.u);
-  shownNotice = null;
-  location.hash = "#/" + DEFAULT_ROUTE[store.role];
-  setTimeout(render, 20);
-});
+  root.querySelectorAll(".demo-btn").forEach((b) => b.addEventListener("click", async () => {
+    if (!demoMode()) return;
+    root.querySelectorAll(".demo-btn").forEach((x) => { x.disabled = true; });
+    try { const ses = await db.demoSignIn(b.dataset.demo === "admin" ? "admin" : "driver"); await boot(ses); }
+    catch (er) { root.querySelectorAll(".demo-btn").forEach((x) => { x.disabled = false; }); const e2 = root.querySelector(".demo-err"); if (e2) e2.textContent = er.message || "Prijava nije uspjela."; }
+  }));
+  const af = document.getElementById("act-form");
+  if (af) af.addEventListener("submit", async (e) => {
+    e.preventDefault(); const v = (id) => document.getElementById(id).value; const btn = af.querySelector("button"); btn.disabled = true;
+    try {
+      await db.usersFn({ action: "bootstrap", token: v("ac-code").trim(), companyName: v("ac-company"), city: v("ac-city"), name: v("ac-name"), username: v("ac-user"), password: v("ac-pass") });
+      const ses = await db.signIn(v("ac-user"), v("ac-pass")); location.hash = "#/postavke"; await boot(ses);
+    } catch (er) { renderLogin(er.message); }
+  });
+}
+
+function applyBrand() {
+  const st = store.tenant.settings || {};
+  const acc = /^#[0-9a-f]{6}$/i.test(st.accent || "") ? st.accent : "";
+  let el = document.getElementById("brand-style");
+  if (!el) { el = document.createElement("style"); el.id = "brand-style"; document.head.appendChild(el); }
+  if (!acc) { el.textContent = ""; return; }
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(acc.slice(i, i + 2), 16));
+  const mix = (k) => "#" + [r, g, b].map((c) => Math.round(c + (255 - c) * k).toString(16).padStart(2, "0")).join("");
+  el.textContent = ":root{--primary:" + acc + ";--primary-hover:" + mix(.18) + ";--primary-pressed:" + acc + ";--btn-primary-bg:" + acc + ";--btn-primary-hover:" + mix(.18) + ";--btn-primary-pressed:" + acc +
+    ";--primary-soft:rgba(" + r + "," + g + "," + b + ",.14);--primary-border:rgba(" + r + "," + g + "," + b + ",.42);--sidebar-active-indicator:" + acc + ";--sidebar-hover-bg:rgba(" + r + "," + g + "," + b + ",.08);--text-accent:" + mix(.45) + "}";
+}
+function brandLogo() {
+  const logo = store.tenant.settings?.logo;
+  return logo && /^data:image\/(png|jpeg|webp);base64,/.test(logo) ? '<div class="sidebar-brand-logo brand-img"><img src="' + logo + '" alt=""></div>' : '<div class="sidebar-brand-logo">' + icon("truck", "icon-lg") + '</div>';
+}
+function topBanner() {
+  const s = statusFor(store.tenant); const t = statusText(s);
+  const show = s.state === "grace" || s.state === "expired" || (store.role === "admin" && (s.state === "trial" || s.state === "expiring"));
+  return show ? '<div class="demo-banner lic-' + t.tone + '"><a href="#/postavke">' + esc(t.text) + '</a></div>' : "";
+}
+function branchSelect(role) {
+  if (role !== "admin") return "";
+  const bs = ctx.branches(); if (!bs.length) return "";
+  const cur = store.branchFilter;
+  return '<select class="select branch-pick" data-input="branch-filter" aria-label="Poslovnica">' + '<option value="">Sve poslovnice</option>' + bs.map((b) => '<option value="' + esc(b.id) + '"' + (b.id === cur ? " selected" : "") + ">" + esc(b.name) + "</option>").join("") + "</select>";
+}
+function syncChip() { return '<span id="sync-slot">' + syncChipInner() + "</span>"; }
+function refreshChip() { const el = document.getElementById("sync-slot"); if (el) el.innerHTML = syncChipInner(); }
+function syncChipInner() {
+  const n = store.pending; const off = !navigator.onLine;
+  if (!n && !off) return "";
+  return '<span class="sync-chip ' + (off ? "off" : "") + '" title="' + (off ? "Nema veze — izmjene se spremaju na uređaju" : "Šaljem izmjene") + '">' + icon(off ? "wifi-off" : "cloud") + (n ? " " + n : "") + "</span>";
+}
+const photoCache = new Map();
+function hydratePhotos() {
+  document.querySelectorAll("img[data-receipt]").forEach(async (img) => {
+    const p = img.dataset.receipt; if (!p || img.dataset.done) return; img.dataset.done = "1";
+    try { const u = photoCache.get(p) || await db.receiptUrl(p); photoCache.set(p, u); img.src = u; img.style.cursor = "zoom-in"; img.addEventListener("click", (e) => { e.stopPropagation(); showPhoto(u, "Račun"); }); }
+    catch { img.alt = "Fotografija nije dostupna bez veze"; }
+  });
+}
+
+let syncTimer = null, lastSig = "";
+let loadCtl = null;
+ctx.on("branch-filter", (el) => { store.setBranchFilter(el.value); render(); });
+ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : (demoMode() ? "Vratit ćete se na ekran za prijavu." : "Za ponovnu prijavu trebat će korisničko ime i lozinka."), okLabel: "Odjava", danger: true, onOk: async () => {
+  if (store.pending) { await db.flush(store.meta.companyId); if (store.pending) { toast("Izmjene još nisu poslane. Spoji se na internet pa probaj ponovno."); return; } }
+  const uid = store.meta?.userId; loadCtl?.abort(); loadCtl = null; await db.signOut(); if (uid) store.forget(uid); store.clear(); lastSig = ""; clearInterval(syncTimer); syncTimer = null; location.hash = "#/"; render();
+} }));
+
+/* ---------- Učitavanje i sinkronizacija ---------- */
+const sigOf = (rows) => rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
+async function pull(userId) {
+  const ctl = loadCtl;
+  const rows = await db.fetchAll(userId, ctl?.signal);
+  if (!rows || ctl !== loadCtl) return false; // odjava usred učitavanja: ne vraćaj podatke
+  const sig = sigOf(rows);
+  if (sig !== lastSig) { lastSig = sig; store.init(rows, rows.me); return true; }
+  return false;
+}
+async function sync({ quiet = true } = {}) {
+  if (!store.ready || !navigator.onLine) { refreshChip(); return; }
+  const m = store.meta;
+  const ctl = loadCtl;
+  const sent = await db.flush(m.companyId, () => toast("Izmjena nije spremljena u oblak: nemate ovlasti."));
+  if (ctl !== loadCtl || !store.ready) { refreshChip(); return; }
+  refreshChip();
+  const busy = document.querySelector(".modal-overlay.show") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  if (busy) return;
+  try { if ((await pull(m.userId)) || sent) render(); } catch (e) { console.warn("Osvježavanje nije uspjelo", e?.message || e); }
+}
+async function boot(ses) {
+  const uid = ses.user.id;
+  loadCtl?.abort(); loadCtl = new AbortController();
+  const cached = store.cached(uid);
+  if (cached) { store.init(cached.rows, cached.me); lastSig = sigOf(cached.rows); render(); }
+  const ctl = loadCtl;
+  try { await pull(uid); }
+  catch (e) {
+    if (ctl !== loadCtl) return; // odjava usred prve prijave
+    if (e.noMember) { await db.signOut(); store.forget(uid); store.clear(); return renderLogin(e.message); }
+    if (!cached) return renderLogin(navigator.onLine ? "Podaci se ne mogu učitati. Pokušaj ponovno." : "Nema veze s internetom. Prva prijava treba vezu.");
+  }
+  render();
+  sync();
+  refreshLicence(store.tenant.licenceCode).then(() => render()).catch(() => {});
+  clearInterval(syncTimer); syncTimer = setInterval(() => sync(), 45000);
+}
+window.addEventListener("online", () => sync());
+window.addEventListener("offline", () => refreshChip());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
+ctx.sync = (o) => sync(o);
+ctx.flushSoon = (() => { let t = null; return () => { clearTimeout(t); t = setTimeout(async () => {
+  if (!store.ready || !store.pending || !navigator.onLine) return;
+  await db.flush(store.meta.companyId, () => toast("Izmjena nije spremljena u oblak: nemate ovlasti."));
+  refreshChip();
+  const busy = document.querySelector(".modal-overlay.show") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  if (!busy) render();
+}, 400); }; })();
+
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
@@ -226,15 +337,18 @@ document.addEventListener("click", (e) => {
   const g = e.target.closest("[data-go]");
   if (g) { e.preventDefault(); ctx.nav(g.dataset.go); }
 });
+document.addEventListener("change", (e) => { const a = e.target.closest("[data-change]"); if (a && handlers[a.dataset.change]) handlers[a.dataset.change](a, e); });
 document.addEventListener("input", (e) => { const a = e.target.closest("[data-input]"); if (a && handlers[a.dataset.input]) handlers[a.dataset.input](a, e); });
 window.addEventListener("hashchange", render);
 
-export function start() {
-  store.load(seedAll, migrate);
-  store.onChange(() => { alertCache = null; });
+export async function start() {
+  store.onChange(() => { alertCache = null; if (store.ready) { refreshChip(); if (store.pending) ctx.flushSoon(); } });
   initGalleries(ctx);
   for (const m of MODULES) m.init?.(ctx);
-  render();
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  let ses = null;
+  try { ses = await db.session(); } catch (e) { console.warn(e); }
+  if (!ses) return render();
+  await boot(ses);
 }
-export { seedAll as _seedAll };
+
