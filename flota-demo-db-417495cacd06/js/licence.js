@@ -1,7 +1,7 @@
 /* Licenca Flote (meka provjera): DHF1 ključ iz licencnog registra (program=flota) za kod tvrtke.
    Bez ključa: 15 dana probe; nakon isteka licence još 5 dana. Program se ne zaključava (meki način), samo upozorava.
    Ključ potpisuje samo DH-Logix Admin; ovdje se provjerava javnim ključem (njime se ključ ne može stvoriti). */
-import { FN_REGISTRY, SUPABASE_KEY } from "./config.js";
+import { FN_REGISTRY, SUPABASE_KEY, DEMO_PAKET } from "./config.js";
 
 export const TRIAL_DAYS = 15, GRACE_DAYS = 5, WARN_DAYS = 7;
 export const LICENCE_TEXT = "Licencni ključ dobivate od DH-Logixa. Program 15 dana radi probno, a nakon isteka licence još 5 dana.";
@@ -52,7 +52,7 @@ export async function checkKey(key, code) {
 const CK = (code) => "dh-logix-flota.licenca." + normCode(code);
 /** Povuci ključ iz registra (meko: bez veze vrijedi zadnji poznati). */
 export async function refreshLicence(code, { fetchImpl = fetch } = {}) {
-  if (globalThis.FLOTA_DEMO_MODE === "ogledni") return null; // ogledni način: bez mreže
+  if (DEMO_PAKET === "ogledni" || globalThis.FLOTA_DEMO_MODE === "ogledni") return null; // ogledni način: bez mreže
   if (!validCode(code)) return null;
   try {
     const r = await fetchImpl(FN_REGISTRY, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify({ action: "keyForMachine", machineCode: code, program: "flota" }) });

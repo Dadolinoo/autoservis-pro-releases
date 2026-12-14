@@ -2,8 +2,10 @@
    Uključuje ga samo demo kopija za objavu (tools/make-demo.mjs doda js/demo-mode.js: window.FLOTA_DEMO_MODE = "ogledni").
    Izvorni (pravi) build tu datoteku nema, pa se ovaj kod u njemu nikad ne aktivira. */
 import * as U from "./util.js";
+import { DEMO_PAKET } from "./config.js";
 
-export const IS_DEMO = globalThis.FLOTA_DEMO_MODE === "ogledni";
+/* FLT-012: ogledni način se uključuje i iz config.js (DEMO_PAKET), koji je obavezan modul: kad se js/demo-mode.js ne učita, prijava i dalje ostaje zaključana. */
+export const IS_DEMO = DEMO_PAKET === "ogledni" || globalThis.FLOTA_DEMO_MODE === "ogledni";
 const KEY = "dh-logix-flota.ogledni.v1", SES = "dh-logix-flota.ogledni.sesija", FOTO = "dh-logix-flota.ogledni.racuni";
 export const DEMO_CID = "00000000-0000-4000-8000-00000000de00";
 export const DEMO_USERS = { admin: "00000000-0000-4000-8000-00000000ad01", driver: "00000000-0000-4000-8000-00000000d001" };
