@@ -136,6 +136,7 @@ function render() {
         <div class="topbar-right">
           ${role === "admin" && moduleOn("upozorenja") ? `<a class="icon-button" href="#/upozorenja" aria-label="Upozorenja">${icon("bell", "icon-md")}${alertCount ? `<span class="dot">${alertCount}</span>` : ""}</a>` : ""}
           ${branchSelect(role)}${syncChip()}
+          ${role === "admin" ? `<button class="icon-button" data-act="zvuk" aria-pressed="${soundOn()}" aria-label="${soundOn() ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"}" title="${soundOn() ? "Zvuk obavijesti uključen – klikni za isključivanje" : "Zvuk obavijesti isključen – klikni za uključivanje"}">${icon(soundOn() ? "volume-2" : "volume-x", "icon-md")}</button>` : ""}
           <button class="icon-button" data-act="logout" aria-label="Odjava" title="Odjava">${icon("log-out", "icon-md")}</button>
           <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role === "admin" ? "Administrator" : "Vozač"}</span></div>
         </div>
@@ -155,22 +156,38 @@ function safe(fn, page) {
   try { return fn(); } catch (e) { console.error(e); return `<div class="card"><b>Greška u modulu „${esc(page.module)}”.</b><div class="muted">${esc(e.message)}</div></div>`; }
 }
 
-/* ---------- Obavijest adminu kao skočni prozor u sredini ---------- */
+/* ---------- Obavijest adminu kao skočni prozor u sredini ----------
+   P1-1: prikaz prozora, „Kasnije” i zatvaranje (X / izvan prozora) NE označavaju obavijest kao pregledanu. Pregledana je tek na
+   „Pregledano” ili „Otvori” (otvara pojedinosti), ili kad admin sam otvori stranicu te prijave (Kvarovi, Štete, Primopredaja…).
+   Nepregledana ostaje i ponovno se prikaže nakon promjene stranice, povratka u karticu ili ponovnog učitavanja. */
 let shownNotice = null;
+const laterNotices = new Set(); // „Kasnije” u ovom prikazu stranice
+const noticeRoute = (n) => String(n.href || "").split("/")[0];
+function markReviewed(n) { laterNotices.delete(n.id); store.markRead(n.id); }
 function maybeShowNotice() {
-  const n = store.unread()[0];
+  const route = parseHash().route;
+  // admin je sam otvorio stranicu prijave → te obavijesti su pregledane
+  if (store.role === "admin") for (const u of store.unread()) if (noticeRoute(u) && noticeRoute(u) === route) markReviewed(u);
+  const n = store.unread().find((x) => !laterNotices.has(x.id));
   if (!n || shownNotice === n.id) return;
+  if ([...document.querySelectorAll(".modal-overlay .popup")].some((x) => !x._closing)) return;
   shownNotice = n.id;
   setTimeout(() => {
+    let reviewed = false;
     popup({
       icon: n.icon || "triangle-alert", tone: n.tone || "warning", title: n.title, text: n.text,
-      actions: [{ label: "Kasnije" }, { label: "Otvori", primary: true, run: () => { if (n.href) ctx.nav(n.href); } }],
-      // uživo: kad se ova obavijest zatvori, prikaži sljedeću nepročitanu (ako je stigla dok je prozor bio otvoren)
-      onClose: () => setTimeout(() => { if (store.ready) { if (store.unread().length) render(); maybeShowNotice(); } }, 300),
+      actions: [
+        { label: "Kasnije", run: () => { laterNotices.add(n.id); } },
+        { label: "Pregledano", run: () => { reviewed = true; markReviewed(n); } },
+        { label: "Otvori", primary: true, run: () => { reviewed = true; markReviewed(n); if (n.href) ctx.nav(n.href); } },
+      ],
+      // zatvoreno bez odluke (X, klik izvan) = kao „Kasnije”; zatim prikaži sljedeću nepregledanu
+      onClose: () => setTimeout(() => { shownNotice = null; if (!reviewed && !laterNotices.has(n.id)) laterNotices.add(n.id); if (store.ready) { render(); maybeShowNotice(); } }, 300),
     });
-    store.markRead(n.id);
   }, 350);
 }
+window.addEventListener("hashchange", () => laterNotices.clear());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && store.ready && laterNotices.size) { laterNotices.clear(); render(); } });
 
 /* ---------- Događaji ---------- */
 ctx.on("more", () => {
@@ -381,19 +398,28 @@ async function livePull() {
   } catch (e) { console.warn("Osvježavanje uživo nije uspjelo", e?.message || e); }
   finally { livePending = false; }
 }
-/* Kratki zvuk (bez datoteke); preglednik ga dopušta tek nakon prvog klika/dodira na stranici. */
-function beep() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    const ac = beep.ac ||= new AC(); if (ac.state === "suspended") ac.resume().catch(() => {});
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = "sine"; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.2, ac.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.45);
-    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.5);
+/* Zvuk obavijesti (bez datoteke); preglednik ga dopušta tek nakon prvog klika/dodira na stranici.
+   P1-2: hitan kvar ima zaseban, upadljiviji zvuk (tri kratka tona, dvaput); prekidač zvuka pamti se po uređaju (localStorage). */
+const SOUND_KEY = "dh-logix-flota.zvuk";
+export function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch { return true; } }
+function setSound(on) { try { localStorage.setItem(SOUND_KEY, on ? "on" : "off"); } catch { /* bez pohrane */ } }
+function audio() { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ac = (audio.ac ||= new AC()); if (ac.state === "suspended") ac.resume().catch(() => {}); return ac; }
+function tone(ac, freq, at, len, type = "sine", vol = 0.2) {
+  const o = ac.createOscillator(), g = ac.createGain(); const t = ac.currentTime + at;
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
+}
+function beep(urgent = false) {
+  if (!soundOn()) return;
+  try { const ac = audio(); if (!ac) return;
+    if (urgent) { for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) tone(ac, 1175, k * 0.9 + i * 0.2, 0.14, "square", 0.16); }
+    else tone(ac, 880, 0, 0.45);
   } catch { /* zvuk nije dostupan */ }
 }
+const isUrgent = (n) => n.tone === "danger" && /^Novi kvar/.test(n.title || "");
 function announce(list) {
-  const n = list[0];
-  beep();
+  const n = list.find(isUrgent) || list[0];
+  beep(list.some(isUrgent));
   try { if ("Notification" in window && Notification.permission === "granted") { const x = new Notification(n.title || "DH-Logix Flota", { body: (n.text || "") + (list.length > 1 ? ` (+${list.length - 1})` : ""), tag: "flota-" + n.id, icon: "icons/icon-192.png" }); x.onclick = () => { window.focus(); if (n.href) ctx.nav(n.href); x.close(); }; } } catch { /* obavijest preglednika nije dostupna */ }
 }
 window.addEventListener("online", () => sync());
@@ -408,6 +434,7 @@ ctx.flushSoon = (() => { let t = null; return () => { clearTimeout(t); t = setTi
 }, 400); }; })();
 
 
+handlers.zvuk = () => { const on = !soundOn(); setSound(on); render(); if (on) beep(); toast(on ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"); };
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
   if (a && handlers[a.dataset.act]) { e.preventDefault(); handlers[a.dataset.act](a, e); }
