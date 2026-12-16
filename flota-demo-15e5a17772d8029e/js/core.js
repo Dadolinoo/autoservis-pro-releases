@@ -72,8 +72,8 @@ export const GROUPS = [["", ""], ["vozni-park", "Vozni park"], ["voznje", "Vožn
 const groupIdx = (g) => Math.max(0, GROUPS.findIndex(([id]) => id === (g || "")));
 function allPages() { return activeModules().flatMap((m) => (m.pages || []).map((p) => ({ ...p, module: m.id, group: p.group ?? m.group ?? "" }))); }
 // P1-3: voditelj poslovnice nema upravljanje poslovnicama ni uvoz podataka (to radi samo Uprava)
-const VODITELJ_HIDDEN = new Set(["poslovnice", "poslovnica", "uvoz"]);
-function pagesFor(role) { return allPages().filter((p) => p.roles.includes(role) && !(store.isVoditelj && VODITELJ_HIDDEN.has(p.route))); }
+const VODITELJ_HIDDEN = new Set(["poslovnice", "poslovnica", "uvoz", "pin-vozac"]);
+function pagesFor(role) { return allPages().filter((p) => p.roles.includes(role) && !(store.isVoditelj && VODITELJ_HIDDEN.has(p.route)) && (p.route !== "pin-vozac" || (store.isUprava && location.pathname.split("/").includes(DEMO_ULOGE_PATH)))); }
 function parseHash() {
   const [, route = "", param = ""] = location.hash.split("/");
   return { route: decodeURIComponent(route), param: decodeURIComponent(param) };
@@ -230,6 +230,8 @@ function demoButtons() {
     b("voditelj", "", "building-2", "Voditelj", "Voditelj poslovnice Zagreb Jankomir") +
     b("vozac", "demo-btn-driver", "user-round", "Vozač", "Prikaz vozača na mobitelu") +
     '<div class="login-err demo-err" role="alert"></div>' +
+    '<div class="demo-pin"><p class="demo-login-note">Vozač s PIN-om</p><div class="demo-pin-row"><input class="input" id="demo-pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="PIN vozača" aria-label="PIN vozača"></div>' +
+    '<button type="button" class="btn btn-block demo-pin-btn" id="demo-pin-go">' + icon("user-round") + ' Uđi s PIN-om</button><div class="login-err demo-pin-err" role="alert"></div></div>' +
     '<button type="button" class="btn btn-secondary btn-block demo-reset" id="demo-reset">' + icon("log-out") + ' Odjava / promijeni ulogu</button></div>';
 }
 /* ---------- Prijava, poslovnice, sinkronizacija ---------- */
@@ -261,6 +263,30 @@ function renderLogin(err = "") {
     try { await db.signOut(); } catch { /* već odjavljen */ }
     location.hash = "#/"; renderLogin();
   });
+  const pinGo = async () => {
+    const inp = document.getElementById("demo-pin"); const errEl = document.querySelector(".demo-pin-err"); const btn = document.getElementById("demo-pin-go");
+    const pin = String(inp?.value || "").replace(/\s+/g, "");
+    if (errEl) errEl.textContent = "";
+    if (!/^\d{6}$/.test(pin)) { if (errEl) errEl.textContent = "Upiši 6 znamenki PIN-a."; return; }
+    const acc = demoAccounts()?.vozac; if (!acc) return;
+    btn.disabled = true;
+    try {
+      const ses = await db.signIn(acc.username, acc.password);
+      const c = db.client();
+      const { data: me } = await c.from("flota_members").select("company_id, role").eq("user_id", ses.user.id).maybeSingle();
+      const { data: comp } = me ? await c.from("flota_companies").select("settings").eq("id", me.company_id).maybeSingle() : { data: null };
+      const dp = comp?.settings?.demoPin;
+      if (!me || me.role !== "vozac" || me.company_id !== "cc47f937-5609-4764-8c8b-ff61f02deda5" || !dp || String(dp.pin) !== pin) {
+        await db.signOut();
+        btn.disabled = false; if (errEl) errEl.textContent = "PIN nije ispravan ili više ne vrijedi.";
+        if (inp) inp.value = "";
+        return;
+      }
+      await boot(ses);
+    } catch (er) { btn.disabled = false; if (errEl) errEl.textContent = er.message || "Prijava nije uspjela."; }
+  };
+  document.getElementById("demo-pin-go")?.addEventListener("click", pinGo);
+  document.getElementById("demo-pin")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); pinGo(); } });
   root.querySelectorAll(".demo-btn").forEach((b) => b.addEventListener("click", async () => {
     const acc = demoAccounts()?.[b.dataset.demo]; if (!acc) return;
     root.querySelectorAll(".demo-btn").forEach((x) => { x.disabled = true; });
