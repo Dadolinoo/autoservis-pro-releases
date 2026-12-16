@@ -82,7 +82,7 @@ export default {
       const rec = store.add("stete", { vehicleId: v.id, driverId: store.user.id, date: todayISO(), time: nowStamp().slice(11, 16), place, desc, status: "nije_prijavljeno",
         eiz: has ? { has: true, no: "", other: { name: g("st-o-name").value.trim(), plate: g("st-o-plate").value.trim(), insurer: g("st-o-ins").value.trim() } } : { has: false },
         insurer: "", claimNo: "", photos: [...(galleries.st || [])] });
-      store.notify({ title: `Nova šteta: ${v.plate}`, text: `${store.user.name}: ${desc}`, icon: "siren", tone: "danger", href: "stete" });
+      store.notify({ vehicleId: v.id, title: `Nova šteta: ${v.plate}`, text: `${store.user.name}: ${desc}`, icon: "siren", tone: "danger", href: "stete" });
       galleries.st = []; ctx.rerender();
       popup({ icon: "circle-check", tone: "success", title: "Šteta je prijavljena", text: "Ured je obaviješten i prijavit će štetu osiguranju. Hvala!" });
     });

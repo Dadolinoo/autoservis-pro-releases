@@ -58,7 +58,7 @@ export default {
   init(ctx) {
     ctx.on("v-filter", (el) => { filter.type = el.dataset.v; ctx.rerender(); });
     ctx.on("v-move", (el) => { const v = store.find("vozila", el.dataset.id); formModal({ title: "Premjesti vozilo", intro: v.plate + " · sada: " + ctx.branchName(v.branchId), submitLabel: "Premjesti",
-      fields: [{ name: "branchId", label: "Nova poslovnica", type: "select", options: ctx.branchOptions(), value: v.branchId || "", full: true }],
+      fields: [{ name: "branchId", label: "Nova poslovnica", type: "select", options: ctx.branchChoices(), value: v.branchId || "", full: true }],
       onSubmit(f) { if ((f.branchId || null) === (v.branchId || null)) return; store.update("vozila", v.id, { branchId: f.branchId || null }); ctx.rerender(); toast("Vozilo premješteno · zapisano u povijest"); } }); });
     ctx.on("v-search", (el) => { filter.q = el.value; const pos = el.selectionStart; ctx.rerender(); const n = document.querySelector('[data-input="v-search"]'); n?.focus(); n?.setSelectionRange(pos, pos); });
     ctx.on("v-new", () => vehicleForm(ctx));
@@ -86,7 +86,7 @@ function renderList(ctx) {
     (!q || `${v.plate} ${v.make} ${v.model} ${ctx.userName(v.driverId)} ${ctx.branchName(v.branchId)}`.toLowerCase().includes(q)));
   return `
   <div class="page-head"><div><h1 class="page-title">Vozila</h1><p class="page-description">${all.length} vozila u floti „${esc(store.tenant.name)}”</p></div>
-    <button class="btn btn-primary" data-act="v-new">${icon("plus")} Novo vozilo</button></div>
+    ${store.isVoditelj && !ctx.branchChoices().length ? "" : `<button class="btn btn-primary" data-act="v-new">${icon("plus")} Novo vozilo</button>`}</div>
   <div class="toolbar"><input class="input" placeholder="Pretraži po registraciji, modelu, vozaču ili poslovnici" value="${esc(filter.q)}" data-input="v-search" aria-label="Pretraga">
     <div class="chips">${types.map((t) => `<button class="chip ${filter.type === t ? "on" : ""}" data-act="v-filter" data-v="${t}">${t === "Sve" ? "Sva vozila" : t}</button>`).join("")}</div></div>
   <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m">
@@ -125,7 +125,7 @@ function vehicleForm(ctx, v) {
     fields: [
       { name: "plate", label: "Registracija", required: true, value: v?.plate, placeholder: "ZG 1234-AB" },
       { name: "type", label: "Vrsta", type: "select", options: types, value: v?.type || types[0] },
-      { name: "branchId", label: "Poslovnica", type: "select", options: ctx.branchOptions(), value: v?.branchId || store.branchFilter || "" },
+      { name: "branchId", label: "Poslovnica", type: "select", options: ctx.branchChoices(), value: v?.branchId || store.branchFilter || (store.isVoditelj ? (ctx.branchChoices()[0]?.[0] || "") : "") },
       { name: "make", label: "Marka", required: true, value: v?.make }, { name: "model", label: "Model", required: true, value: v?.model },
       { name: "year", label: "Godište", type: "number", inputmode: "numeric", value: v?.year || 2022 },
       { name: "fuel", label: "Gorivo", type: "select", options: ["Dizel", "Benzin", "Hibrid", "Električno"], value: v?.fuel || "Dizel" },
@@ -134,6 +134,7 @@ function vehicleForm(ctx, v) {
       { name: "driverId", label: "Zaduženi vozač", type: "select", options: drivers, value: v?.driverId || "" },
     ],
     onSubmit(f) {
+      if (store.isVoditelj && !store.myBranches.includes(f.branchId)) { toast("Voditelj može spremiti vozilo samo u svoju poslovnicu."); return false; }
       const rec = { ...f, year: +f.year, km: Math.max(0, Math.round(+f.km || 0)), driverId: f.driverId || null, branchId: f.branchId || null };
       if (v) store.update("vozila", v.id, rec); else store.add("vozila", rec);
       ctx.rerender(); toast(v ? "Vozilo spremljeno" : "Vozilo dodano");

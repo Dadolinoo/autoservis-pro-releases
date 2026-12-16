@@ -48,15 +48,23 @@ export async function fetchAll(userId, signal) {
   if (e1) throw e1;
   if (!me) { const e = new Error("Korisnik nije povezan ni s jednom tvrtkom."); e.noMember = true; throw e; }
   if (!me.active) { const e = new Error("Prijava je isključena. Javi se administratoru."); e.noMember = true; throw e; }
-  const [company, members, branches, vehicles, records] = await Promise.all([
+  const [company, members, branches, vehicles, records, memberBranches] = await Promise.all([
     c.from("flota_companies").select("*").eq("id", me.company_id).single().then((r) => { if (r.error) throw r.error; return r.data; }),
     all(() => c.from("flota_members").select("user_id, username, name, role, active, branch_id").order("name"), signal),
     all(() => c.from("flota_branches").select("*").order("sort").order("name"), signal),
     all(() => c.from("flota_vehicles").select("*").order("id"), signal),
     all(() => c.from("flota_records").select("*").order("updated_at", { ascending: false }), signal),
+    // P1-3: poslovnice voditelja (uprava vidi sve, voditelj svoje); prije migracije tablice nema → prazno
+    all(() => c.from("flota_member_branches").select("user_id, branch_id"), signal).catch(() => []),
   ]);
-  if ([members, branches, vehicles, records].includes(null)) return null; // odjava usred učitavanja
-  return { me, company, members, branches, vehicles, records };
+  if ([members, branches, vehicles, records, memberBranches].includes(null)) return null; // odjava usred učitavanja
+  return { me, company, members, branches, vehicles, records, memberBranches };
+}
+
+/** P1-3: uprava dodjeljuje ulogu (admin = Uprava, voditelj, vozac) i poslovnice voditelja (RPC flota_set_member, provjera u bazi). */
+export async function setMember(userId, role, branches) {
+  const { error } = await client().rpc("flota_set_member", { p_user: userId, p_role: role, p_branches: branches || [] });
+  if (error) throw new Error(error.message || "Spremanje nije uspjelo.");
 }
 
 /* ---------- Uživo (Supabase Realtime) ---------- */

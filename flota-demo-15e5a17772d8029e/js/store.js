@@ -12,7 +12,8 @@ const BF_KEY = "dh-logix-flota.poslovnica";
 
 const TABLE = { vozila: "flota_vehicles", poslovnice: "flota_branches" };
 const tableOf = (name) => TABLE[name] || "flota_records";
-const ROLE = { admin: "admin", vozac: "driver" };
+// P1-3: voditelj poslovnice koristi uredsko sučelje ("admin"), a baza (RLS) mu daje samo njegove poslovnice; Uprava = 'admin' u bazi
+const ROLE = { admin: "admin", voditelj: "admin", vozac: "driver" };
 
 /* ---------- pretvorba red ↔ zapis ---------- */
 const strip = (o, keys) => { const d = { ...o }; for (const k of keys) delete d[k]; return d; };
@@ -30,12 +31,13 @@ export function toRow(name, rec, companyId) {
 /** Izgradi tvrtku iz redova iz oblaka. */
 export function buildTenant(rows) {
   const { company, members, branches, vehicles, records } = rows;
+  const mb = {}; for (const x of rows.memberBranches || []) (mb[x.user_id] ||= []).push(x.branch_id);
   const data = { vozila: vehicles.map(fromRow.vozila), poslovnice: branches.map(fromRow.poslovnice) };
   for (const r of records) (data[r.collection] ||= []).push(fromRow.rec(r));
   return {
     id: company.id, name: company.name, city: company.city || "", licenceCode: company.licence_code, trialStart: company.trial_start,
     settings: { warnDays: 30, ...(company.settings || {}) }, disabledModules: company.disabled_modules || [],
-    users: members.map((m) => ({ id: m.user_id, name: m.name, username: m.username, role: ROLE[m.role] || "driver", active: m.active, branchId: m.branch_id || null })),
+    users: members.map((m) => ({ id: m.user_id, name: m.name, username: m.username, role: ROLE[m.role] || "driver", dbRole: m.role, branches: mb[m.user_id] || [], active: m.active, branchId: m.branch_id || null })),
     data,
   };
 }
@@ -60,7 +62,7 @@ export const store = {
   /** Postavi stanje iz oblaka (rows) ili iz lokalne kopije (cached). */
   init(rows, me) {
     const tenant = buildTenant(rows);
-    meta = { companyId: tenant.id, userId: me.user_id, role: ROLE[me.role] || "driver" };
+    meta = { companyId: tenant.id, userId: me.user_id, role: ROLE[me.role] || "driver", dbRole: me.role };
     outbox.load(me.user_id);
     applyOutbox(tenant);
     state = { v: STATE_V, session: { tenantId: tenant.id, userId: me.user_id }, tenants: { [tenant.id]: tenant } };
@@ -78,6 +80,12 @@ export const store = {
   get tenant() { return state.tenants[state.session.tenantId]; },
   get user() { return this.tenant.users.find((u) => u.id === state.session.userId) || { id: state.session.userId, name: "—", role: meta?.role || "driver" }; },
   get role() { return meta?.role || this.user.role; },
+  /** P1-3: uloga u bazi: admin (Uprava), voditelj, vozac */
+  get dbRole() { return meta?.dbRole || (this.role === "admin" ? "admin" : "vozac"); },
+  get isUprava() { return this.dbRole === "admin"; },
+  get isVoditelj() { return this.dbRole === "voditelj"; },
+  /** P1-3: poslovnice voditelja (iz flota_member_branches); za ostale prazno */
+  get myBranches() { return this.isVoditelj ? (this.user.branches || []) : []; },
 
   /* ---------- filtar po poslovnici (samo administrator) ---------- */
   get branchFilter() { if (this.role !== "admin") return ""; try { const b = localStorage.getItem(BF_KEY) || ""; return this.raw("poslovnice").some((x) => x.id === b) ? b : ""; } catch { return ""; } },

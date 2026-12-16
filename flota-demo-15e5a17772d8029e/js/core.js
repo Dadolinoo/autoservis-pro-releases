@@ -28,6 +28,8 @@ const ctx = {
   branches: () => store.raw("poslovnice").slice().sort((a, b) => (a.kind === "skladiste" ? -1 : 0) - (b.kind === "skladiste" ? -1 : 0) || (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name, "hr")),
   branchName(id) { return store.raw("poslovnice").find((b) => b.id === id)?.name || "—"; },
   branchOptions(empty = "— bez poslovnice —") { return [["", empty], ...this.branches().map((b) => [b.id, b.name])]; },
+  // P1-3: voditelj bira samo svoje poslovnice (bez „bez poslovnice” i bez tuđih)
+  branchChoices() { return store.isVoditelj ? this.branches().filter((b) => store.myBranches.includes(b.id)).map((b) => [b.id, b.name]) : this.branchOptions(); },
   vehicle: (id) => store.col("vozila").find((v) => v.id === id),
   vehicleLabel(id) { const v = this.vehicle(id); return v ? v.plate : "—"; },
   vehicleFull(id) { const v = this.vehicle(id); return v ? `${v.plate} · ${v.make} ${v.model}` : "—"; },
@@ -69,7 +71,9 @@ export const activeModules = () => MODULES.filter((m) => moduleOn(m.id));
 export const GROUPS = [["", ""], ["vozni-park", "Vozni park"], ["voznje", "Vožnje"], ["troskovi", "Troškovi"], ["dogadjaji", "Događaji"], ["sustav", "Sustav"]];
 const groupIdx = (g) => Math.max(0, GROUPS.findIndex(([id]) => id === (g || "")));
 function allPages() { return activeModules().flatMap((m) => (m.pages || []).map((p) => ({ ...p, module: m.id, group: p.group ?? m.group ?? "" }))); }
-function pagesFor(role) { return allPages().filter((p) => p.roles.includes(role)); }
+// P1-3: voditelj poslovnice nema upravljanje poslovnicama ni uvoz podataka (to radi samo Uprava)
+const VODITELJ_HIDDEN = new Set(["poslovnice", "poslovnica", "uvoz"]);
+function pagesFor(role) { return allPages().filter((p) => p.roles.includes(role) && !(store.isVoditelj && VODITELJ_HIDDEN.has(p.route))); }
 function parseHash() {
   const [, route = "", param = ""] = location.hash.split("/");
   return { route: decodeURIComponent(route), param: decodeURIComponent(param) };
@@ -138,7 +142,7 @@ function render() {
           ${branchSelect(role)}${syncChip()}
           ${role === "admin" ? `<button class="icon-button" data-act="zvuk" aria-pressed="${soundOn()}" aria-label="${soundOn() ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"}" title="${soundOn() ? "Zvuk obavijesti uključen – klikni za isključivanje" : "Zvuk obavijesti isključen – klikni za uključivanje"}">${icon(soundOn() ? "volume-2" : "volume-x", "icon-md")}</button>` : ""}
           <button class="icon-button" data-act="logout" aria-label="Odjava" title="Odjava">${icon("log-out", "icon-md")}</button>
-          <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role === "admin" ? "Administrator" : "Vozač"}</span></div>
+          <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role !== "admin" ? "Vozač" : store.isUprava ? "Uprava" : "Voditelj poslovnice"}</span></div>
         </div>
       </header>
       <div class="page page-enter" id="page">${safe(() => page.render(ctx, param), page)}</div>

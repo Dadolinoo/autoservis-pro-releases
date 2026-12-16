@@ -9,6 +9,9 @@ import { TYPES as ROK_TYPES, rokTypes } from "./rokovi.js";
 
 export const VERSION = APP_VERSION;
 const ROLE_LABEL = { admin: "Administrator", driver: "Vozač" };
+// P1-3: uloge u bazi
+const DB_ROLE_LABEL = { admin: "Uprava", voditelj: "Voditelj poslovnice", vozac: "Vozač" };
+const roleLabel = (u) => DB_ROLE_LABEL[u.dbRole] || ROLE_LABEL[u.role] || "Vozač";
 const genPass = () => { const A = "abcdefghjkmnpqrstuvwxyz23456789"; const a = new Uint8Array(10); crypto.getRandomValues(a); return Array.from(a, (b) => A[b % A.length]).join(""); };
 const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "").slice(0, 30);
 
@@ -75,12 +78,20 @@ export default {
       const m = formModal({
         title: "Novi korisnik", submitLabel: "Otvori prijavu", intro: "Vozač se prijavljuje korisničkim imenom i lozinkom (e-mail nije potreban). Lozinku mu predaj osobno.",
         fields: [{ name: "name", label: "Ime i prezime", required: true, full: true }, { name: "username", label: "Korisničko ime", required: true, placeholder: "npr. ivan.horvat" },
-          { name: "role", label: "Uloga", type: "select", options: [["vozac", "Vozač"], ["admin", "Administrator"]] },
+          { name: "role", label: "Uloga", type: "select", options: [["vozac", "Vozač"], ["voditelj", "Voditelj poslovnice"], ["admin", "Uprava (vidi sve)"]] },
           { name: "branchId", label: "Poslovnica", type: "select", options: ctx.branchOptions() },
           { name: "password", label: "Lozinka (min. 8 znakova)", required: true, value: genPass() }],
-        async onSubmit(f) { const j = await call({ action: "create", name: f.name, username: f.username.trim().toLowerCase(), role: f.role, branchId: f.branchId || null, password: f.password }, null);
+        async onSubmit(f) { if (f.role === "voditelj" && !(m?.el?.querySelectorAll?.('[name="un-br"]:checked') || []).length) { toast("Voditelju odaberi barem jednu poslovnicu."); return false; } const j = await call({ action: "create", name: f.name, username: f.username.trim().toLowerCase(), role: f.role, branchId: f.branchId || null, password: f.password, branches: f.role === "voditelj" ? [...(m?.el?.querySelectorAll?.('[name="un-br"]:checked') || [])].map((x) => x.value) : undefined }, null);
           if (j) modal({ title: "Prijava je otvorena", body: '<p>Predaj korisniku:</p><dl class="kv"><dt>Korisničko ime</dt><dd><b>' + esc(j.user.username) + '</b></dd><dt>Lozinka</dt><dd>ona koju si upisao</dd></dl><p class="muted">Lozinka se ne sprema u programu i kasnije se ne može vidjeti — samo promijeniti.</p>', footer: '<button class="btn btn-primary" data-close>U redu</button>' }); },
       });
+      // P1-3: voditelj poslovnice – odabir jedne ili više poslovnica (vidljivo samo kad je uloga Voditelj poslovnice)
+      const roleSel = m?.el?.querySelector?.('[name="role"]');
+      if (roleSel) {
+        const box = document.createElement("div"); box.id = "un-brs"; box.hidden = true; box.style.marginTop = "12px";
+        box.innerHTML = '<div class="muted" style="font-size:13px;margin-bottom:4px">Poslovnice voditelja</div>' + ctx.branches().map((b) => '<label class="check-row" style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="un-br" value="' + esc(b.id) + '"> ' + esc(b.name) + '</label>').join("");
+        roleSel.closest(".field")?.after(box) || roleSel.after(box);
+        roleSel.addEventListener("change", () => { box.hidden = roleSel.value !== "voditelj"; });
+      }
       const nm = m?.el?.querySelector?.('[name="name"]'); const un = m?.el?.querySelector?.('[name="username"]');
       if (nm && un) nm.addEventListener("input", () => { if (!un.dataset.touched) un.value = slug(nm.value); }), un.addEventListener("input", () => { un.dataset.touched = "1"; });
     });
@@ -89,6 +100,25 @@ export default {
       onSubmit(f) { call({ action: "setPassword", userId: el.dataset.id, password: f.password }, "Lozinka promijenjena"); } }));
     ctx.on("u-branch", (el) => formModal({ title: "Poslovnica korisnika", submitLabel: "Spremi", fields: [{ name: "branchId", label: "Poslovnica", type: "select", options: ctx.branchOptions(), value: store.tenant.users.find((u) => u.id === el.dataset.id)?.branchId || "", full: true }],
       onSubmit(f) { call({ action: "setBranch", userId: el.dataset.id, branchId: f.branchId || null }, "Spremljeno"); } }));
+    // P1-3: uloga i poslovnice (Uprava / Voditelj poslovnice / Vozač); voditelj može imati više poslovnica
+    ctx.on("u-role", (el) => {
+      const u = store.tenant.users.find((x) => x.id === el.dataset.id); if (!u) return;
+      const cur = u.dbRole || (u.role === "admin" ? "admin" : "vozac");
+      const opts = [["admin", "Uprava (vidi sve)"], ["voditelj", "Voditelj poslovnice"], ["vozac", "Vozač"]].map(([v, l]) => '<option value="' + v + '"' + (v === cur ? " selected" : "") + '>' + l + '</option>').join("");
+      const brs = ctx.branches().map((b) => '<label class="check-row" style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="ur-br" value="' + esc(b.id) + '"' + ((u.branches || []).includes(b.id) ? " checked" : "") + '> ' + esc(b.name) + '</label>').join("");
+      const m = modal({ title: "Uloga i poslovnice", body: '<p class="muted">Korisnik: <b>' + esc(u.name) + '</b></p><div class="form-group"><label class="form-label" for="ur-role">Uloga</label><select class="select" id="ur-role">' + opts + '</select></div>' +
+        '<div class="form-group" id="ur-brs"><label class="form-label">Poslovnice voditelja (vidi samo njih)</label>' + (brs || '<p class="muted">Nema poslovnica.</p>') + '</div><p class="form-error" id="ur-err" hidden></p>',
+        footer: '<button class="btn btn-secondary" data-close>Odustani</button><button class="btn btn-primary" id="ur-save">Spremi</button>' });
+      const sel = m.el.querySelector("#ur-role"); const box = m.el.querySelector("#ur-brs");
+      const vis = () => { box.hidden = sel.value !== "voditelj"; }; vis(); sel.addEventListener("change", vis);
+      m.el.querySelector("#ur-save").addEventListener("click", async () => {
+        const role = sel.value; const branches = role === "voditelj" ? [...m.el.querySelectorAll('[name="ur-br"]:checked')].map((x) => x.value) : [];
+        const err = m.el.querySelector("#ur-err");
+        if (role === "voditelj" && !branches.length) { err.textContent = "Voditelju odaberi barem jednu poslovnicu."; err.hidden = false; return; }
+        try { await db.setMember(u.id, role, branches); m.close(); toast("Spremljeno"); await ctx.sync({ quiet: false }); ctx.rerender(); }
+        catch (e) { err.textContent = e.message; err.hidden = false; }
+      });
+    });
     ctx.on("u-active", (el) => { const on = el.dataset.on !== "1"; confirmBox({ title: on ? "Uključiti prijavu?" : "Isključiti prijavu?", text: on ? "Korisnik se ponovno može prijaviti." : "Korisnik se više ne može prijaviti. Njegovi upisi ostaju.", okLabel: on ? "Uključi" : "Isključi", danger: !on, onOk: () => call({ action: "setActive", userId: el.dataset.id, active: on }, "Spremljeno") }); });
     ctx.on("lic-check", async () => { toast("Provjeravam licencu…"); await refreshLicence(store.tenant.licenceCode); ctx.rerender(); });
     ctx.on("lic-copy", async () => { try { await navigator.clipboard.writeText(store.tenant.licenceCode || ""); toast("Kod tvrtke kopiran"); } catch { toast(store.tenant.licenceCode || ""); } });
@@ -108,8 +138,8 @@ function usersCard(ctx) {
   const us = store.tenant.users.slice().sort((a, b) => (a.role === b.role ? 0 : a.role === "admin" ? -1 : 1) || a.name.localeCompare(b.name, "hr"));
   return '<div class="card card-flush"><div class="card-head" style="padding:var(--card-pad) var(--card-pad) 0"><h3>Korisnici <span class="muted" style="font-weight:400">· ' + us.length + '</span></h3><button class="btn btn-primary btn-small" data-act="u-new">' + icon("plus") + ' Novi korisnik</button></div>' +
     '<div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Ime</th><th>Korisničko ime</th><th>Uloga</th><th>Poslovnica</th><th>Prijava</th><th></th></tr></thead><tbody>' +
-    us.map((u) => '<tr><td class="main">' + esc(u.name) + '</td><td data-l="Korisničko ime"><span class="mono">' + esc(u.username || "") + '</span></td><td data-l="Uloga">' + ROLE_LABEL[u.role] + '</td><td data-l="Poslovnica">' + esc(ctx.branchName(u.branchId)) + '</td><td data-l="Prijava">' + (u.active === false ? '<span class="badge expired">Isključena</span>' : '<span class="badge active">Aktivna</span>') + '</td>' +
-      '<td class="row-actions"><button class="btn btn-secondary btn-small" data-act="u-pass" data-id="' + u.id + '">Lozinka</button> <button class="btn btn-secondary btn-small" data-act="u-branch" data-id="' + u.id + '">Poslovnica</button>' + (u.id !== store.user.id ? ' <button class="btn btn-secondary btn-small" data-act="u-active" data-id="' + u.id + '" data-on="' + (u.active === false ? "0" : "1") + '">' + (u.active === false ? "Uključi" : "Isključi") + '</button>' : "") + '</td></tr>').join("") +
+    us.map((u) => '<tr><td class="main">' + esc(u.name) + '</td><td data-l="Korisničko ime"><span class="mono">' + esc(u.username || "") + '</span></td><td data-l="Uloga">' + roleLabel(u) + '</td><td data-l="Poslovnica">' + esc(u.dbRole === "voditelj" ? (u.branches || []).map((b) => ctx.branchName(b)).join(", ") : ctx.branchName(u.branchId)) + '</td><td data-l="Prijava">' + (u.active === false ? '<span class="badge expired">Isključena</span>' : '<span class="badge active">Aktivna</span>') + '</td>' +
+      '<td class="row-actions"><button class="btn btn-secondary btn-small" data-act="u-pass" data-id="' + u.id + '">Lozinka</button> <button class="btn btn-secondary btn-small" data-act="u-branch" data-id="' + u.id + '">Poslovnica</button>' + (u.id !== store.user.id ? ' <button class="btn btn-secondary btn-small" data-act="u-role" data-id="' + u.id + '">Uloga</button>' : "") + (u.id !== store.user.id ? ' <button class="btn btn-secondary btn-small" data-act="u-active" data-id="' + u.id + '" data-on="' + (u.active === false ? "0" : "1") + '">' + (u.active === false ? "Uključi" : "Isključi") + '</button>' : "") + '</td></tr>').join("") +
     '</tbody></table></div></div>';
 }
 
@@ -117,7 +147,7 @@ function render(ctx) {
   const role = store.role; const t = store.tenant; const st = t.settings || {};
   const mods = ctx.MODULES.filter((m) => !m.core);
   const extra = (st.deadlineTypes || []).map((d) => d.label);
-  const admin = role === "admin" ? (
+  const admin = role === "admin" && store.isUprava ? (
     '<div class="card"><div class="card-head"><h3>Tvrtka</h3><button class="btn btn-secondary btn-small" data-act="co-edit">' + icon("pencil") + ' Uredi</button></div>' +
       '<div class="row" style="gap:16px;align-items:center;flex-wrap:wrap"><div class="logo-box">' + (st.logo ? '<img src="' + st.logo + '" alt="Logo">' : icon("image-plus", "icon-lg")) + '</div>' +
       '<dl class="kv grow" style="margin:0"><dt>Naziv</dt><dd>' + esc(t.name) + '</dd><dt>Grad</dt><dd>' + esc(t.city || "—") + '</dd><dt>Boja</dt><dd><span class="swatch" style="background:' + esc(st.accent || "#F59E0B") + '"></span> ' + esc(st.accent || "zadana (DH-Logix)") + (st.accent ? ' <button class="btn btn-ghost btn-small" data-act="co-accent-reset">Vrati zadanu</button>' : "") + '</dd></dl></div>' +
@@ -130,7 +160,7 @@ function render(ctx) {
     '<div class="card"><div class="card-head"><h3>Moduli <span class="muted" style="font-weight:400">· ' + mods.filter((m) => ctx.enabled(m.id)).length + ' od ' + mods.length + ' uključeno</span></h3></div><p class="sec" style="margin:0 0 14px">Isključeni modul nestaje iz izbornika svih korisnika tvrtke, a podaci ostaju spremljeni.</p>' +
       GROUPS.map(([gid, glabel]) => { const ms = mods.filter((m) => (m.group || "") === gid); return ms.length ? '<div class="mod-group-title">' + esc(glabel || "Ostalo") + '</div><div class="mod-grid">' + ms.map((m) => { const on = ctx.enabled(m.id); return '<div class="card mod-card ' + (on ? "" : "off") + '"><span class="icon-tile">' + icon(m.icon, "icon-md") + '</span><div class="grow"><div class="t" style="font-weight:600">' + esc(m.title) + '</div><div class="muted" style="font-size:13px;margin:2px 0 10px">' + esc(m.desc || "") + '</div><button class="chip ' + (on ? "on" : "") + '" data-act="mod-toggle" data-id="' + m.id + '" aria-pressed="' + on + '">' + (on ? "Uključen" : "Isključen") + '</button></div></div>'; }).join("") + '</div>' : ""; }).join("") + '</div>'
   ) : '<div class="card"><div class="card-head"><h3>Moj profil</h3></div><dl class="kv"><dt>Ime</dt><dd>' + esc(store.user.name) + '</dd><dt>Korisničko ime</dt><dd class="mono">' + esc(store.user.username || "") + '</dd><dt>Poslovnica</dt><dd>' + esc(ctx.branchName(store.user.branchId)) + '</dd></dl><p class="muted" style="margin-bottom:0">Lozinku mijenja administrator tvrtke.</p></div>';
-  return '<div class="page-head"><div><h1 class="page-title">Postavke</h1><p class="page-description">' + esc(t.name) + ' · ' + ROLE_LABEL[role] + '</p></div></div><div class="stack">' + admin + licenceCard() +
+  return '<div class="page-head"><div><h1 class="page-title">Postavke</h1><p class="page-description">' + esc(t.name) + ' · ' + (role === "admin" ? (store.isUprava ? "Uprava" : "Voditelj poslovnice") : ROLE_LABEL[role]) + '</p></div></div><div class="stack">' + admin + licenceCard() +
     '<div class="card"><div class="card-head"><h3>O programu</h3></div><dl class="kv"><dt>Program</dt><dd>DH-Logix Flota</dd><dt>Verzija</dt><dd>' + esc(VERSION) + '</dd><dt>Podaci</dt><dd>U oblaku (DH-Logix), odvojeno po tvrtki' + (store.pending ? ' · na uređaju čeka ' + store.pending + ' izmjena' : " · sve spremljeno") + '</dd><dt>Autorsko pravo</dt><dd>© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</dd></dl>' +
     '<div style="margin-top:16px"><button class="btn btn-secondary" data-act="sync-now">' + icon("refresh-cw") + ' Osvježi podatke</button></div></div></div>';
 }

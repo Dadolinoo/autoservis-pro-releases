@@ -87,7 +87,7 @@ export default {
       if (!kmv || missing.length) { document.querySelector(".check-row.missing, .input.invalid")?.scrollIntoView({ block: "center" }); return; }
       const rec = store.add("primopredaje", { vehicleId: vid, driverId: store.user.id, stamp: nowStamp(), type: draft.type, km: kmv, fuel: document.getElementById("ph-fuel").value, checks: { ...draft.checks }, note: document.getElementById("ph-note").value.trim(), photos: [...(galleries.ph || [])], resolved: !ITEMS.some((i) => draft.checks[i.k] === "problem") });
       const bad = problems(rec);
-      if (bad.length) store.notify({ title: `Primjedba pri primopredaji: ${v.plate}`, text: `${store.user.name}: ${bad.map((p) => p.label).join(", ")}${rec.note ? ` — ${rec.note}` : ""}`, icon: "clipboard-check", tone: "warning", href: "primopredaja" });
+      if (bad.length) store.notify({ vehicleId: v.id, title: `Primjedba pri primopredaji: ${v.plate}`, text: `${store.user.name}: ${bad.map((p) => p.label).join(", ")}${rec.note ? ` — ${rec.note}` : ""}`, icon: "clipboard-check", tone: "warning", href: "primopredaja" });
       resetDraft(); ctx.rerender();
       popup({ icon: "circle-check", tone: "success", title: "Primopredaja je spremljena", text: bad.length ? "Ured je obaviješten o primjedbama. Hvala!" : "Sve je u redu. Sretan put!" });
     });

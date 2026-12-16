@@ -48,7 +48,7 @@ export default {
       if (!t.value.trim()) { t.classList.add("invalid"); t.focus(); return; }
       const sev = document.getElementById("kv-sev").value;
       const rec = store.add("kvarovi", { vehicleId: v.id, driverId: store.user.id, date: todayISO(), severity: sev, status: "novo", text: t.value.trim(), photo: photoState.k || null });
-      store.notify({ title: `Novi kvar: ${v.plate}`, text: `${store.user.name}: ${rec.text}`, icon: "shield-alert", tone: sev === "hitno" ? "danger" : "warning", href: "kvarovi" });
+      store.notify({ vehicleId: v.id, title: `Novi kvar: ${v.plate}`, text: `${store.user.name}: ${rec.text}`, icon: "shield-alert", tone: sev === "hitno" ? "danger" : "warning", href: "kvarovi" });
       photoState.k = null; ctx.rerender();
       popup({ icon: "circle-check", tone: "success", title: "Kvar je prijavljen", text: "Ured je obaviješten. Hvala!" });
     });
