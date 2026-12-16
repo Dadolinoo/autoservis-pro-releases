@@ -158,21 +158,25 @@ function safe(fn, page) {
 
 /* ---------- Obavijest adminu kao skočni prozor u sredini ----------
    P1-1: prikaz prozora, „Kasnije” i zatvaranje (X / izvan prozora) NE označavaju obavijest kao pregledanu. Pregledana je tek na
-   „Pregledano” ili „Otvori” (otvara pojedinosti), ili kad admin sam otvori stranicu te prijave (Kvarovi, Štete, Primopredaja…).
+   „Pregledano” ili „Otvori” (otvara stranicu prijave). FLT-020: samo otvaranje stranice prijave više ne označava obavijesti pregledanima.
    Nepregledana ostaje i ponovno se prikaže nakon promjene stranice, povratka u karticu ili ponovnog učitavanja. */
 let shownNotice = null;
+let noticeSession = 0; // FLT-021: broj prijave; zatvaranje prozora iz prethodne prijave ne smije staviti obavijest u „Kasnije” nove prijave
+let noticePending = false; // FLT-021: skočni prozor je zakazan (čeka 350 ms) ili otvoren – drugi se ne zakazuje
 const laterNotices = new Set(); // „Kasnije” u ovom prikazu stranice
-const noticeRoute = (n) => String(n.href || "").split("/")[0];
 function markReviewed(n) { laterNotices.delete(n.id); store.markRead(n.id); }
 function maybeShowNotice() {
-  const route = parseHash().route;
-  // admin je sam otvorio stranicu prijave → te obavijesti su pregledane
-  if (store.role === "admin") for (const u of store.unread()) if (noticeRoute(u) && noticeRoute(u) === route) markReviewed(u);
+  // FLT-020: otvaranje, učitavanje ili osvježavanje stranice (npr. popisa Kvarovi) NE označava obavijesti kao pregledane.
+  // Pregledana je samo na „Pregledano” ili „Otvori” u skočnom prozoru. Nova prijava stigla uživo zato uvijek dobije skočni prozor,
+  // i kad je admin već na stranici te prijave.
+  if (noticePending) return; // FLT-021: već je zakazan ili otvoren jedan prozor; sljedeća obavijest dolazi nakon njegova zatvaranja
   const n = store.unread().find((x) => !laterNotices.has(x.id));
   if (!n || shownNotice === n.id) return;
   if ([...document.querySelectorAll(".modal-overlay .popup")].some((x) => !x._closing)) return;
-  shownNotice = n.id;
+  shownNotice = n.id; noticePending = true;
   setTimeout(() => {
+    if (!store.ready) { noticePending = false; shownNotice = null; return; } // odjava prije prikaza
+    const sess = noticeSession;
     let reviewed = false;
     popup({
       icon: n.icon || "triangle-alert", tone: n.tone || "warning", title: n.title, text: n.text,
@@ -182,7 +186,7 @@ function maybeShowNotice() {
         { label: "Otvori", primary: true, run: () => { reviewed = true; markReviewed(n); if (n.href) ctx.nav(n.href); } },
       ],
       // zatvoreno bez odluke (X, klik izvan) = kao „Kasnije”; zatim prikaži sljedeću nepregledanu
-      onClose: () => setTimeout(() => { shownNotice = null; if (!reviewed && !laterNotices.has(n.id)) laterNotices.add(n.id); if (store.ready) { render(); maybeShowNotice(); } }, 300),
+      onClose: () => setTimeout(() => { shownNotice = null; noticePending = false; if (sess === noticeSession && store.ready && !reviewed && !laterNotices.has(n.id)) laterNotices.add(n.id); if (store.ready) { render(); maybeShowNotice(); } }, 300),
     });
   }, 350);
 }
@@ -220,6 +224,9 @@ function demoButtons() {
 }
 /* ---------- Prijava, poslovnice, sinkronizacija ---------- */
 function renderLogin(err = "") {
+  closeAllModals(); // FLT-021: odjava zatvara skočnu obavijest
+  noticePending = false; shownNotice = null; // FLT-021: odjava oslobađa stanje skočnog prozora za sljedeću prijavu
+  laterNotices.clear(); // FLT-021: „Kasnije” vrijedi samo za tu prijavu; nakon nove prijave nepregledane se opet prikažu
   const root = document.getElementById("root");
   const act = location.hash.startsWith("#/aktivacija");
   const demo = !act && demoAccounts() !== null;
@@ -334,6 +341,8 @@ async function sync({ quiet = true } = {}) {
   try { if ((await pull(m.userId)) || sent) render(); } catch (e) { console.warn("Osvježavanje nije uspjelo", e?.message || e); }
 }
 async function boot(ses) {
+  noticeSession++;
+  laterNotices.clear(); // FLT-021: nova prijava = novi prikaz; nepregledane obavijesti se opet pokažu
   const uid = ses.user.id;
   loadCtl?.abort(); loadCtl = new AbortController();
   const cached = store.cached(uid);
