@@ -141,7 +141,7 @@ function render() {
           ${role === "admin" && moduleOn("upozorenja") ? `<a class="icon-button" href="#/upozorenja" aria-label="Upozorenja">${icon("bell", "icon-md")}${alertCount ? `<span class="dot">${alertCount}</span>` : ""}</a>` : ""}
           ${branchSelect(role)}${syncChip()}
           ${role === "admin" ? `<button class="icon-button" data-act="zvuk" aria-pressed="${soundOn()}" aria-label="${soundOn() ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"}" title="${soundOn() ? "Zvuk obavijesti uključen – klikni za isključivanje" : "Zvuk obavijesti isključen – klikni za uključivanje"}">${icon(soundOn() ? "volume-2" : "volume-x", "icon-md")}</button>` : ""}
-          <button class="icon-button" data-act="logout" aria-label="Odjava" title="Odjava">${icon("log-out", "icon-md")}</button>
+          <button class="icon-button" data-act="logout" aria-label="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}" title="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}">${icon("log-out", "icon-md")}</button>
           <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role !== "admin" ? "Vozač" : store.isUprava ? "Uprava" : "Voditelj poslovnice"}</span></div>
         </div>
       </header>
@@ -210,21 +210,27 @@ ctx.on("nav-group", (el) => {
   try { localStorage.setItem(NAV_KEY, JSON.stringify(o)); } catch { /* nije bitno */ }
   render();
 });
-/* Demo gumbi za prijavu jednim klikom: SAMO demo build (putanja flota-demo-*), gdje deploy doda js/demo-login.js
-   koji postavi window.FLOTA_DEMO_LOGIN. U izvornom (pravom) buildu te datoteke nema, pa nema ni gumba.
-   Dopušteni su samo demo računi Ciak Auto – test (ciak.admin, ciak.vozac). */
-const DEMO_ALLOWED = { admin: "ciak.admin", driver: "ciak.vozac" };
+/* Odabir uloge bez lozinke: SAMO demo build na putanji flota-demo-15e5a17772d8029e (Damirov izričit zahtjev 16. 12. 2026. 17:24).
+   deploy-prijava.sh uz FLOTA_DEMO_ULOGE=da doda js/demo-uloge.js koji postavi window.FLOTA_DEMO_ULOGE s tri postojeća demo računa
+   (dhl.demo.admin = Uprava, dhl.demo.voditelj = Voditelj, dhl.demo.vozac = Vozač). Klik radi pravu prijavu (Supabase sesija) tog korisnika.
+   U izvornom (pravom) buildu te datoteke nema, a i izvan te putanje se gumbi ne prikazuju, pa prijava i dalje traži lozinku. */
+const DEMO_ULOGE_PATH = "flota-demo-15e5a17772d8029e";
+const DEMO_ULOGE = { uprava: "dhl.demo.admin", voditelj: "dhl.demo.voditelj", vozac: "dhl.demo.vozac" };
 function demoAccounts() {
-  const d = globalThis.FLOTA_DEMO_LOGIN;
+  const d = globalThis.FLOTA_DEMO_ULOGE;
   if (!d || typeof d !== "object") return null;
+  if (!location.pathname.split("/").includes(DEMO_ULOGE_PATH)) return null;
   const ok = (x, u) => x && x.username === u && typeof x.password === "string" && x.password.length > 0;
-  return ok(d.admin, DEMO_ALLOWED.admin) && ok(d.driver, DEMO_ALLOWED.driver) ? d : null;
+  return Object.keys(DEMO_ULOGE).every((k) => ok(d[k], DEMO_ULOGE[k])) ? d : null;
 }
 function demoButtons() {
-  return '<div class="demo-login" id="demo-login"><p class="demo-login-note">Demo za prezentaciju · Ciak Auto – test</p>' +
-    '<button type="button" class="btn btn-primary btn-block demo-btn" data-demo="admin">' + icon("shield-check", "icon-md") + '<span><b>Uđi kao admin</b><small>Pregled poslovnica, vozila, rokova</small></span></button>' +
-    '<button type="button" class="btn btn-block demo-btn demo-btn-driver" data-demo="driver">' + icon("user-round", "icon-md") + '<span><b>Uđi kao vozač</b><small>Upis kilometara i goriva s računom</small></span></button>' +
-    '<div class="login-err demo-err" role="alert"></div></div>';
+  const b = (k, cls, ic, t, sub) => '<button type="button" class="btn ' + cls + ' btn-block demo-btn" data-demo="' + k + '">' + icon(ic, "icon-md") + '<span><b>' + t + '</b><small>' + sub + '</small></span></button>';
+  return '<div class="demo-login" id="demo-login"><p class="demo-login-note">Demo za prezentaciju · odaberite ulogu</p>' +
+    b("uprava", "btn-primary", "shield-check", "Uprava", "Vidi sve poslovnice, vozila i rokove") +
+    b("voditelj", "", "building-2", "Voditelj", "Voditelj poslovnice Zagreb Jankomir") +
+    b("vozac", "demo-btn-driver", "user-round", "Vozač", "Prikaz vozača na mobitelu") +
+    '<div class="login-err demo-err" role="alert"></div>' +
+    '<button type="button" class="btn btn-secondary btn-block demo-reset" id="demo-reset">' + icon("log-out") + ' Odjava / promijeni ulogu</button></div>';
 }
 /* ---------- Prijava, poslovnice, sinkronizacija ---------- */
 function renderLogin(err = "") {
@@ -240,16 +246,20 @@ function renderLogin(err = "") {
     '<div class="login-brand"><div class="sidebar-brand-logo">' + icon("truck", "icon-lg") + '</div><div><div class="sidebar-brand-title">DH-Logix Flota</div><div class="sidebar-brand-subtitle">' + (act ? "Prva prijava nove tvrtke" : "Prijava u vozni park") + '</div></div></div>' +
     (act ? '<form id="act-form" autocomplete="off">' + f("ac-code", "Pozivni kod (dobivate od DH-Logixa)") + f("ac-company", "Naziv tvrtke") + f("ac-city", "Grad") + f("ac-name", "Vaše ime i prezime") + f("ac-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username"') + f("ac-pass", "Lozinka (najmanje 8 znakova)", "password", 'autocomplete="new-password"') +
       '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn btn-primary btn-large btn-block" type="submit">' + icon("check") + ' Otvori tvrtku</button><p class="muted login-alt"><a href="#/">Natrag na prijavu</a></p></form>'
-    : (demo ? demoButtons() + '<details class="login-other"' + (err ? " open" : "") + '><summary>Prijava drugim računom</summary>' : "") +
-      '<form id="login-form">' + f("li-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username" spellcheck="false"') + f("li-pass", "Lozinka", "password", 'autocomplete="current-password"') +
+    : demo ? demoButtons()
+    : '<form id="login-form">' + f("li-user", "Korisničko ime", "text", 'autocapitalize="none" autocomplete="username" spellcheck="false"') + f("li-pass", "Lozinka", "password", 'autocomplete="current-password"') +
       '<div class="login-err" role="alert">' + esc(err) + '</div><button class="btn ' + (demo ? "btn-secondary" : "btn-primary") + ' btn-large btn-block" type="submit">' + icon("log-out") + ' Prijava</button><p class="muted login-alt">Prijavu otvara administrator vaše tvrtke. Nova tvrtka? <a href="#/aktivacija">Upišite pozivni kod</a></p></form>' +
-      (demo ? "</details>" : "")) +
+      "") +
     '</div><div class="app-footer" style="text-align:center">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana. · ' + esc(APP_VERSION) + '</div></div>';
   const lf = document.getElementById("login-form");
   if (lf) lf.addEventListener("submit", async (e) => {
     e.preventDefault(); const btn = lf.querySelector("button"); btn.disabled = true;
     try { const ses = await db.signIn(document.getElementById("li-user").value, document.getElementById("li-pass").value); await boot(ses); }
     catch (er) { renderLogin(er.message); }
+  });
+  document.getElementById("demo-reset")?.addEventListener("click", async () => {
+    try { await db.signOut(); } catch { /* već odjavljen */ }
+    location.hash = "#/"; renderLogin();
   });
   root.querySelectorAll(".demo-btn").forEach((b) => b.addEventListener("click", async () => {
     const acc = demoAccounts()?.[b.dataset.demo]; if (!acc) return;
@@ -318,7 +328,7 @@ function formBusy() {
 }
 let loadCtl = null;
 ctx.on("branch-filter", (el) => { store.setBranchFilter(el.value); render(); });
-ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : (demoAccounts() ? "Vratit ćete se na ekran za prijavu." : "Za ponovnu prijavu trebat će korisničko ime i lozinka."), okLabel: "Odjava", danger: true, onOk: async () => {
+ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : (demoAccounts() ? "Vratit ćete se na odabir uloge." : "Za ponovnu prijavu trebat će korisničko ime i lozinka."), okLabel: demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava", danger: true, onOk: async () => {
   if (store.pending) { await db.flush(store.meta.companyId); if (store.pending) { toast("Izmjene još nisu poslane. Spoji se na internet pa probaj ponovno."); return; } }
   stopLive();
   const uid = store.meta?.userId; loadCtl?.abort(); loadCtl = null; await db.signOut(); if (uid) store.forget(uid); store.clear(); lastSig = ""; clearInterval(syncTimer); syncTimer = null; location.hash = "#/"; render();
