@@ -21,19 +21,15 @@ import kazne from "./kazne.js";
 import servisveza from "./servisveza.js";
 import pregled from "./pregled.js";
 import upozorenja from "./upozorenja.js";
+import vozac from "./vozac.js";
 import postavke from "./postavke.js";
 import pin from "./pin.js";
 import poslovnice from "./poslovnice.js";
 import uvoz from "./uvoz.js";
-import prava from "./prava.js";
-import potvrde from "./potvrde.js";
-import poruke from "./poruke.js";
 import zahtjevi from "./zahtjevi.js";
-import zadaci from "./zadaci.js";
-import danas from "./danas.js";
 
 export const MODULES = [
   vozila, poslovnice, rokovi, servisi, kilometraza, troskovi, kvarovi, dokumenti,
   nalozi, rezervacije, primopredaja, stete, vozacirokovi, gume, potrosnja, kazne, servisveza,
-  pregled, upozorenja, uvoz, pin, postavke, prava, potvrde, poruke, zahtjevi, zadaci, danas,
+  pregled, upozorenja, vozac, uvoz, pin, postavke, zahtjevi,
 ];

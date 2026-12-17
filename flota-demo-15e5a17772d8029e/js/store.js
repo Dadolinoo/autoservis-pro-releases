@@ -6,7 +6,6 @@ import { outbox } from "./db.js";
 export const STATE_V = 3;
 let state = null;            // { v, session:{tenantId,userId}, tenants:{[id]:tenant} }
 let meta = null;             // { companyId, userId, role }
-let preview = null;          // PER-142: Uprava gleda aplikaciju „kao” voditelj (id korisnika); samo izbornik i moduli
 const listeners = new Set();
 const CACHE = (u) => "dh-logix-flota.cache." + u;
 const BF_KEY = "dh-logix-flota.poslovnica";
@@ -14,14 +13,14 @@ const BF_KEY = "dh-logix-flota.poslovnica";
 const TABLE = { vozila: "flota_vehicles", poslovnice: "flota_branches" };
 const tableOf = (name) => TABLE[name] || "flota_records";
 // P1-3: voditelj poslovnice koristi uredsko sučelje ("admin"), a baza (RLS) mu daje samo njegove poslovnice; Uprava = 'admin' u bazi
-const ROLE = { admin: "admin", odjel: "admin", voditelj: "admin", vozac: "driver" }; // PER-142: Odjel flote koristi uredsko sučelje
+const ROLE = { admin: "admin", voditelj: "admin", vozac: "driver" };
 
 /* ---------- pretvorba red ↔ zapis ---------- */
 const strip = (o, keys) => { const d = { ...o }; for (const k of keys) delete d[k]; return d; };
 export const fromRow = {
   vozila: (r) => ({ ...r.data, id: r.id, driverId: r.driver_id || null, km: r.km, branchId: r.branch_id || null }),
   poslovnice: (r) => ({ id: r.id, name: r.name, kind: r.kind, city: r.city, address: r.address, postal: r.postal || "", phone: r.phone || "", hours: r.hours || "", sort: r.sort }),
-  rec: (r) => ({ ...r.data, id: r.id, ...(r.driver_id && !r.data?.driverId && !r.data?.userId && !r.data?.by ? { driverId: r.driver_id } : {}) }), // PER-142: vozač vidi svoje vraćene unose i kad je vozač zapisan samo u stupcu
+  rec: (r) => ({ ...r.data, id: r.id }),
 };
 export function toRow(name, rec, companyId) {
   if (name === "vozila") return { company_id: companyId, id: rec.id, driver_id: rec.driverId || null, km: Math.max(0, Math.round(+rec.km || 0)), branch_id: rec.branchId || null, data: strip(rec, ["id", "driverId", "km", "branchId"]) };
@@ -50,7 +49,7 @@ export function buildTenant(rows) {
   return {
     id: company.id, name: company.name, city: company.city || "", licenceCode: company.licence_code, trialStart: company.trial_start,
     settings: { warnDays: 30, ...(company.settings || {}) }, disabledModules: company.disabled_modules || [],
-    users: members.map((m) => ({ id: m.user_id, name: m.name, username: m.username, role: ROLE[m.role] || "driver", dbRole: m.role, branches: mb[m.user_id] || [], active: m.active, branchId: m.branch_id || null, rights: m.rights ?? null })),
+    users: members.map((m) => ({ id: m.user_id, name: m.name, username: m.username, role: ROLE[m.role] || "driver", dbRole: m.role, branches: mb[m.user_id] || [], active: m.active, branchId: m.branch_id || null })),
     data,
   };
 }
@@ -83,7 +82,7 @@ export const store = {
     listeners.forEach((f) => f());
   },
   cached(userId) { try { return JSON.parse(localStorage.getItem(CACHE(userId)) || "null"); } catch { return null; } },
-  clear() { state = null; meta = null; preview = null; },
+  clear() { state = null; meta = null; },
   forget(userId) { try { localStorage.removeItem(CACHE(userId)); } catch { /* nije bitno */ } },
   get meta() { return meta; },
   save() { listeners.forEach((f) => f()); },
@@ -97,15 +96,7 @@ export const store = {
   get dbRole() { return meta?.dbRole || (this.role === "admin" ? "admin" : "vozac"); },
   get isUprava() { return this.dbRole === "admin"; },
   get isVoditelj() { return this.dbRole === "voditelj"; },
-  get isOdjel() { return this.dbRole === "odjel"; },
-  /** PER-142: voditelj ili Odjel flote – korisnici s pravima koje dodjeljuje Uprava */
-  get isStaff() { return this.dbRole === "voditelj" || this.dbRole === "odjel"; },
   /** P1-3: poslovnice voditelja (iz flota_member_branches); za ostale prazno */
-  /** PER-142: „Spremi i pogledaj kao korisnik” – Uprava vidi izbornik i module kao odabrani voditelj (podaci ostaju njezini). */
-  get preview() { return preview && this.isUprava ? this.tenant.users.find((u) => u.id === preview && ["voditelj", "odjel"].includes(u.dbRole)) || null : null; },
-  setPreview(id) { preview = id || null; this.save(); },
-  /** PER-142: provjera prava prije upisa (postavlja core.js); vraća false = upis odbijen (baza bi ga ionako odbila). */
-  guard: null,
   get myBranches() { return this.isVoditelj ? (this.user.branches || []) : []; },
 
   /* ---------- filtar po poslovnici (samo administrator) ---------- */
@@ -124,7 +115,6 @@ export const store = {
     return list.filter((r) => r.vehicleId ? ok.has(r.vehicleId) : (r.userId || r.driverId) ? ub.get(r.userId || r.driverId) === bf : true);
   },
   add(name, rec) {
-    if (this.guard && !this.guard(name, "ins", rec)) return rec;
     rec.id ||= uid(name.slice(0, 3));
     this.raw(name).unshift(rec);
     outbox.push("ins", tableOf(name), rec.id, toRow(name, rec, meta.companyId));
@@ -132,13 +122,12 @@ export const store = {
   },
   update(name, id, patch) {
     const r = this.raw(name).find((x) => x.id === id); if (!r) return r;
-    if (this.guard && !this.guard(name, "upd", r)) return r;
     Object.assign(r, patch);
     // vozač ne mijenja vozilo izravno: kilometre na vozilu podiže baza iz njegovih upisa
     if (!(name === "vozila" && this.role !== "admin")) outbox.push("upd", tableOf(name), id, toRow(name, r, meta.companyId));
     this.save(); return r;
   },
-  remove(name, id) { if (this.guard && !this.guard(name, "del", this.find(name, id))) return; const d = this.tenant.data; d[name] = (d[name] || []).filter((r) => r.id !== id); outbox.push("del", tableOf(name), id); this.save(); },
+  remove(name, id) { const d = this.tenant.data; d[name] = (d[name] || []).filter((r) => r.id !== id); outbox.push("del", tableOf(name), id); this.save(); },
   find(name, id) { return this.raw(name).find((r) => r.id === id); },
 
   /** Postavke tvrtke (upozorenja, moduli, vrste vozila i rokova). */

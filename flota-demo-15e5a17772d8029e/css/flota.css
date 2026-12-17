@@ -345,16 +345,5 @@ a.plate:hover{color:var(--text-accent)}
 .driver-alert .grow{min-width:0}
 .driver-alert .t{overflow-wrap:normal;word-break:normal;hyphens:manual}
 .driver-alert > .badge{flex-shrink:0;white-space:nowrap}
-
-/* PER-142: prava voditelja – bez prava unosa/izmjene gumbi za to nestaju (baza svejedno odbija upis) */
-.ro-unos [data-act$="-new"],.ro-unos [data-act="km-admin-new"],.ro-unos [data-act="im-go"],.ro-unos [data-act="rz-book"],
-.ro-izmjena [data-act$="-edit"],.ro-izmjena [data-act$="-del"],.ro-izmjena [data-act$="-status"],.ro-izmjena [data-act$="-renew"],.ro-izmjena [data-act="v-move"],
-.ro-izmjena [data-act="km-fix"],.ro-izmjena [data-act="kz-pay"],.ro-izmjena [data-act="kz-confirm"],.ro-izmjena [data-act="ph-resolve"],.ro-izmjena [data-act="g-swap"],
-.ro-izmjena [data-act="g-measure"],.ro-izmjena [data-act="rz-cancel"],.ro-izmjena [data-act="rz-shift"],.ro-izmjena [data-act="n-close"],.ro-izmjena [data-act="st-save"],
-.ro-izmjena [data-act="ph-set"],.ro-izmjena [data-act="doc-del"]{display:none!important}
-.preview-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--warning-bg,rgba(251,191,36,.15));border-bottom:1px solid var(--warning,#f59e0b);font-size:14px}
-.preview-bar span{flex:1;min-width:200px}
-.pr-rules{margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px;color:var(--text-secondary,inherit)}
-.pr-table td,.pr-table th{vertical-align:middle}.pr-table input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent,#f59e0b)}
 .demo-pin{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:10px;border-top:1px solid var(--border, rgba(255,255,255,.1))}
 .demo-pin .input{text-align:center;font-size:22px;letter-spacing:.3em}
