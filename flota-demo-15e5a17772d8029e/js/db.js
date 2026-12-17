@@ -50,7 +50,7 @@ export async function fetchAll(userId, signal) {
   if (!me.active) { const e = new Error("Prijava je isključena. Javi se administratoru."); e.noMember = true; throw e; }
   const [company, members, branches, vehicles, records, memberBranches] = await Promise.all([
     c.from("flota_companies").select("*").eq("id", me.company_id).single().then((r) => { if (r.error) throw r.error; return r.data; }),
-    all(() => c.from("flota_members").select("user_id, username, name, role, active, branch_id").order("name"), signal),
+    all(() => c.from("flota_members").select("*").order("name"), signal), // PER-142: uz prava voditelja (rights)
     all(() => c.from("flota_branches").select("*").order("sort").order("name"), signal),
     all(() => c.from("flota_vehicles").select("*").order("id"), signal),
     all(() => c.from("flota_records").select("*").order("updated_at", { ascending: false }), signal),
@@ -65,6 +65,19 @@ export async function fetchAll(userId, signal) {
 export async function setMember(userId, role, branches) {
   const { error } = await client().rpc("flota_set_member", { p_user: userId, p_role: role, p_branches: branches || [] });
   if (error) throw new Error(error.message || "Spremanje nije uspjelo.");
+}
+
+/** PER-142: Uprava postavlja prava voditelja { modul: ["pregled","unos","izmjena","odobravanje"] }; null = zadana prava. Provjera u bazi (RPC flota_set_rights). */
+export async function setRights(userId, rights) {
+  const { data, error } = await client().rpc("flota_set_rights", { p_user: userId, p_rights: rights });
+  if (error) throw new Error(error.message || "Spremanje prava nije uspjelo.");
+  return data;
+}
+/** PER-142: potvrda ili vraćanje unosa vozača (RPC flota_review_record; baza provjerava pravo odobravanja i poslovnicu). */
+export async function reviewRecord(id, decision, reason) {
+  const { data, error } = await client().rpc("flota_review_record", { p_id: id, p_decision: decision, p_reason: reason || null });
+  if (error) throw new Error(error.message || "Spremanje nije uspjelo.");
+  return data;
 }
 
 /* ---------- Uživo (Supabase Realtime) ---------- */
@@ -143,3 +156,15 @@ export async function receiptUrl(path) {
   urlCache.set(path, { url: data.signedUrl, exp: Date.now() + 3300e3 });
   return data.signedUrl;
 }
+
+/* ---------- PER-142: poruke i zahtjevi vozačima (RPC; baza provjerava uloge i prava) ---------- */
+async function rpc(name, args) {
+  const { data, error } = await client().rpc(name, args);
+  if (error) throw new Error(error.message || "Spremanje nije uspjelo.");
+  return data;
+}
+export const sendMessage = (to, text, thread) => rpc("flota_send_message", { p_to: to, p_text: text, p_thread: thread || null });
+export const readMessage = (id) => rpc("flota_read_message", { p_id: id });
+export const createRequest = (driver, vehicle, text, items, due) => rpc("flota_create_request", { p_driver: driver, p_vehicle: vehicle, p_text: text, p_items: items || [], p_due: due || null });
+export const answerRequest = (id, photos, items, note) => rpc("flota_answer_request", { p_id: id, p_photos: photos, p_items: items, p_note: note || null });
+export const reviewRequest = (id, decision, reason) => rpc("flota_review_request", { p_id: id, p_decision: decision, p_reason: reason || null });

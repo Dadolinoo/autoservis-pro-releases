@@ -16,6 +16,9 @@ const ctx = {
   nav(route) { if (location.hash === "#/" + route) render(); else location.hash = "#/" + route; },
   rerender: () => render(),
   enabled: (id) => moduleOn(id),
+  /** PER-142: smije li prijavljeni (ili pregledani) voditelj radnju u modulu; Uprava i vozač uvijek true (vozač ima svoja pravila). */
+  canDo: (mod, action) => canDo(mod, action),
+  moduleOfColl: (c, rec) => moduleOfColl(c, rec),
   get warnDays() { return store.tenant.settings?.warnDays ?? 30; },
   /** Km prije sljedećeg servisa kad se javlja upozorenje (Postavke › Vozni park); zadano 1500 km. */
   get serviceWarnKm() { const n = +store.tenant.settings?.serviceWarnKm; return Number.isFinite(n) && n >= 0 && store.tenant.settings?.serviceWarnKm !== null && store.tenant.settings?.serviceWarnKm !== "" ? n : 1500; },
@@ -58,9 +61,39 @@ const ctx = {
 };
 export { ctx };
 
+/* ---------- PER-142: prava voditelja po modulu i radnji ---------- */
+/** Moduli na koje se odnose prava voditelja (isti popis kao flota_private.right_modules u bazi). */
+export const RIGHT_MODULES = ["vozila", "poslovnice", "rokovi", "servisi", "gume", "dokumenti", "nalozi", "rezervacije", "primopredaja", "kilometraza",
+  "troskovi", "potrosnja", "kazne", "stete", "kvarovi", "upozorenja", "vozaci-rokovi", "servis-veza", "uvoz", "poruke", "zahtjevi"];
+/** Moduli s potvrdom unosa vozača (radnja „odobravanje”). */
+export const APPROVAL_MODULES = ["kilometraza", "troskovi", "nalozi", "kvarovi", "stete", "primopredaja", "zahtjevi"];
+export const ACTIONS = ["pregled", "unos", "izmjena", "odobravanje"];
+const COLL_MODULE = { km: "kilometraza", primopredaje: "primopredaja", vozacRokovi: "vozaci-rokovi", servisNalozi: "servis-veza", vozila: "vozila", poslovnice: "poslovnice" };
+export function moduleOfColl(c, rec) {
+  if (c === "obavijesti") { const r = String(rec?.href || "").split("/")[0]; return r === "km" ? "kilometraza" : RIGHT_MODULES.includes(r) ? r : null; }
+  const m = COLL_MODULE[c] || c; return RIGHT_MODULES.includes(m) ? m : null;
+}
+/** Zadana prava (rights = null): sve kao do sada, bez Poslovnica i Uvoza. */
+export const defaultRights = () => Object.fromEntries(RIGHT_MODULES.filter((m) => m !== "poslovnice" && m !== "uvoz").map((m) => [m, APPROVAL_MODULES.includes(m) ? ACTIONS : ACTIONS.slice(0, 3)]));
+/** Čija prava vrijede: prijavljeni voditelj ili voditelj kojeg Uprava upravo „gleda kao korisnik”; inače nitko (bez ograničenja). */
+function rightsSubject() { if (!store.ready) return null; return store.preview || (store.isStaff ? store.user : null); }
+export function canDo(mod, action) {
+  const u = rightsSubject(); if (!u || !mod || !RIGHT_MODULES.includes(mod)) return true;
+  const r = u.rights ?? defaultRights();
+  return (r[mod] || []).includes(action);
+}
+store.guard = (name, op, rec) => {
+  if (!rightsSubject() || name === "obavijesti") return true;
+  const mod = moduleOfColl(name, rec); const act = op === "ins" ? "unos" : "izmjena";
+  if (canDo(mod, act)) return true;
+  toast(op === "ins" ? "Nemaš pravo unosa u ovom modulu." : "Nemaš pravo izmjene u ovom modulu.");
+  return false;
+};
+
 export function moduleOn(id) {
   const m = MODULES.find((x) => x.id === id);
   if (!m) return false;
+  if (RIGHT_MODULES.includes(id) && !canDo(id, "pregled")) return false; // PER-142: isključen modul nestaje iz izbornika, pregleda i upozorenja
   if (m.core) return true;
   return !(store.tenant.disabledModules || []).includes(id);
 }
@@ -71,20 +104,30 @@ export const activeModules = () => MODULES.filter((m) => moduleOn(m.id));
 export const GROUPS = [["", ""], ["vozni-park", "Vozni park"], ["voznje", "Vožnje"], ["troskovi", "Troškovi"], ["dogadjaji", "Događaji"], ["sustav", "Sustav"]];
 const groupIdx = (g) => Math.max(0, GROUPS.findIndex(([id]) => id === (g || "")));
 function allPages() { return activeModules().flatMap((m) => (m.pages || []).map((p) => ({ ...p, module: m.id, group: p.group ?? m.group ?? "" }))); }
-// P1-3: voditelj poslovnice nema upravljanje poslovnicama ni uvoz podataka (to radi samo Uprava)
-const VODITELJ_HIDDEN = new Set(["poslovnice", "poslovnica", "uvoz", "pin-vozac"]);
-function pagesFor(role) { return allPages().filter((p) => p.roles.includes(role) && !(store.isVoditelj && VODITELJ_HIDDEN.has(p.route)) && (p.route !== "pin-vozac" || (store.isUprava && location.pathname.split("/").includes(DEMO_ULOGE_PATH)))); }
+// P1-3 → PER-142: Poslovnice i Uvoz voditelj vidi samo ako mu ih Uprava dodijeli (zadano ne); to sada radi moduleOn/canDo.
+// Stranice samo za Upravu (upravaOnly, npr. Prava pristupa) ne vidi voditelj ni Uprava dok „gleda kao korisnik”.
+function pagesFor(role) { return allPages().filter((p) => p.roles.includes(role) && !(p.upravaOnly && (!store.isUprava || store.preview)) && (!p.visible || p.visible(ctx)) && (p.route !== "pin-vozac" || (store.isUprava && location.pathname.split("/").includes(DEMO_ULOGE_PATH)))); }
 function parseHash() {
   const [, route = "", param = ""] = location.hash.split("/");
   return { route: decodeURIComponent(route), param: decodeURIComponent(param) };
 }
-const DEFAULT_ROUTE = { admin: "pregled", driver: "pocetna" };
+const SIMPLE_NAV = true;
+const SIMPLE_OFFICE = [["danas", "Danas", "layout-dashboard"], ["vozila", "Vozila", "truck"], ["zadaci", "Zadaci", "clipboard-list"], ["troskovi", "Troškovi", "receipt"], ["postavke", "Postavke", "settings"], ["pin-vozac", "PIN za vozača", "shield-check"]]; // PIN samo u demou (pagesFor)
+const SIMPLE_DRIVER = [["moj-kvar", "Prijavi kvar", "shield-alert"], ["moje-gorivo", "Unesi trošak/gorivo", "fuel"], ["moji-zadaci", "Moji zadaci", "clipboard-list"]];
+const DEFAULT_ROUTE = { admin: "danas", driver: "moji-zadaci" };
 
 const NAV_KEY = "dh-logix-flota.nav";
 const navOpen = () => { try { return JSON.parse(localStorage.getItem(NAV_KEY) || "{}"); } catch { return {}; } };
 
 /** Izbornik za ulogu: popis stranica, 4 gumba donje navigacije (mobitel) i ostatak u „Više”. */
 function navModel(role) {
+  // PER-142 (Damir 17:05): jednostavan raspored – ured ima 4 dijela, vozač 3 gumba. Ostale stranice ostaju dostupne iz kartica i poveznica.
+  if (SIMPLE_NAV) {
+    const all = pagesFor(role);
+    const pick = (routes) => routes.map(([r, title, ic]) => { const p = all.find((x) => x.route === r); return p ? { ...p, title, short: title, icon: ic || p.icon } : null; }).filter(Boolean);
+    const items = role === "admin" ? pick(SIMPLE_OFFICE).filter((p) => p.route !== "postavke" || store.isUprava || (!store.preview && store.isOdjel && canDo("poslovnice", "pregled"))) : pick(SIMPLE_DRIVER);
+    return { nav: items, main: items, rest: [] };
+  }
   let nav = pagesFor(role).filter((p) => p.nav);
   nav = role === "admin"
     ? nav.sort((a, b) => groupIdx(a.group) - groupIdx(b.group) || (a.navOrder ?? 50) - (b.navOrder ?? 50))
@@ -115,7 +158,7 @@ function render() {
   const unreadN = store.unread().length;
   const countBadge = (p) => { const n = p.route === "upozorenja" ? alertCount : pageBadge(p); return n ? `<span class="badge-count">${n}</span>` : ""; };
   const navItem = (p) => `<a class="nav-item ${p.route === route ? "active" : ""}" href="#/${p.route}" ${p.route === route ? 'aria-current="page"' : ""}>${icon(p.icon, "icon-md")}<span class="nav-label">${esc(p.title)}</span>${countBadge(p)}</a>`;
-  const navHtml = role !== "admin" ? nav.map(navItem).join("") : GROUPS.map(([id, label]) => {
+  const navHtml = role !== "admin" || SIMPLE_NAV ? nav.map(navItem).join("") : GROUPS.map(([id, label]) => {
     const items = nav.filter((p) => (p.group || "") === id); if (!items.length) return "";
     if (!id) return items.map(navItem).join("");
     const isOpen = items.some((p) => p.route === route) || navOpen()[id] !== false;
@@ -125,7 +168,10 @@ function render() {
   const one = (p) => `<a class="bn-item ${p.route === route ? "on" : ""}" href="#/${p.route}">${icon(p.icon)}<span>${esc(p.short || p.title)}</span>${pageBadge(p) ? `<span class="badge-count">${pageBadge(p)}</span>` : ""}</a>`;
   const bn = main.map(one).join("") + (rest.length ? `<button class="bn-item ${rest.some((p) => p.route === route) ? "on" : ""}" data-act="more">${icon("ellipsis")}<span>Više</span></button>` : "");
 
+  const pv = store.preview;
+  const roCls = role !== "admin" ? "" : ["unos", "izmjena", "odobravanje"].filter((a) => !canDo(page.module, a)).map((a) => " ro-" + a).join("");
   root.innerHTML = `
+  ${pv ? `<div class="preview-bar" role="status">${icon("users")} <span>Pregled kao: <b>${esc(pv.name)}</b> · ${pv.dbRole === "odjel" ? "Odjel flote" : "Voditelj"} · ${esc(pv.dbRole === "odjel" ? "cijela tvrtka" : ((pv.branches || []).map((b) => ctx.branchName(b)).join(", ") || "bez poslovnica"))}. Vidiš izbornik i module kao on; podaci su i dalje tvoji.</span><button class="btn btn-small btn-secondary" data-act="preview-exit">Izađi iz pregleda</button></div>` : ""}
   ${topBanner()}
   <div class="app"><div class="app-shell">
     <aside class="sidebar">
@@ -142,10 +188,10 @@ function render() {
           ${branchSelect(role)}${syncChip()}
           ${role === "admin" ? `<button class="icon-button" data-act="zvuk" aria-pressed="${soundOn()}" aria-label="${soundOn() ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"}" title="${soundOn() ? "Zvuk obavijesti uključen – klikni za isključivanje" : "Zvuk obavijesti isključen – klikni za uključivanje"}">${icon(soundOn() ? "volume-2" : "volume-x", "icon-md")}</button>` : ""}
           <button class="icon-button" data-act="logout" aria-label="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}" title="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}">${icon("log-out", "icon-md")}</button>
-          <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role !== "admin" ? "Vozač" : store.isUprava ? "Uprava" : "Voditelj poslovnice"}</span></div>
+          <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role !== "admin" ? "Vozač" : pv ? (pv.dbRole === "odjel" ? "Odjel flote (pregled)" : "Voditelj (pregled)") : store.isUprava ? "Uprava" : store.isOdjel ? "Odjel flote" : "Voditelj poslovnice"}</span></div>
         </div>
       </header>
-      <div class="page page-enter" id="page">${safe(() => page.render(ctx, param), page)}</div>
+      <div class="page page-enter${roCls}" id="page" data-module="${esc(page.module)}">${safe(() => page.render(ctx, param), page)}</div>
       <footer class="app-footer">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</footer>
     </main>
   </div></div>
@@ -168,6 +214,8 @@ let shownNotice = null;
 let noticeSession = 0; // FLT-021: broj prijave; zatvaranje prozora iz prethodne prijave ne smije staviti obavijest u „Kasnije” nove prijave
 let noticePending = false; // FLT-021: skočni prozor je zakazan (čeka 350 ms) ili otvoren – drugi se ne zakazuje
 const laterNotices = new Set(); // „Kasnije” u ovom prikazu stranice
+let noticeShowTimer = null; // FLT-021 (sesija): odgođeni prikaz (350 ms)
+let noticeCloseTimer = null; // FLT-021 (sesija): odgođena obrada zatvaranja (300 ms)
 function markReviewed(n) { laterNotices.delete(n.id); store.markRead(n.id); }
 function maybeShowNotice() {
   // FLT-020: otvaranje, učitavanje ili osvježavanje stranice (npr. popisa Kvarovi) NE označava obavijesti kao pregledane.
@@ -178,11 +226,14 @@ function maybeShowNotice() {
   if (!n || shownNotice === n.id) return;
   if ([...document.querySelectorAll(".modal-overlay .popup")].some((x) => !x._closing)) return;
   shownNotice = n.id; noticePending = true;
-  setTimeout(() => {
+  const sess = noticeSession; // FLT-021 (sesija): prijava se pamti pri zakazivanju, ne tek pri prikazu
+  noticeShowTimer = setTimeout(() => {
+    noticeShowTimer = null;
+    if (sess !== noticeSession) return; // odjava (i nova prijava) u međuvremenu: stari poziv ne dira stanje nove prijave
     if (!store.ready) { noticePending = false; shownNotice = null; return; } // odjava prije prikaza
-    const sess = noticeSession;
     let reviewed = false;
-    popup({
+    let pop = null;
+    pop = popup({
       icon: n.icon || "triangle-alert", tone: n.tone || "warning", title: n.title, text: n.text,
       actions: [
         { label: "Kasnije", run: () => { laterNotices.add(n.id); } },
@@ -190,7 +241,11 @@ function maybeShowNotice() {
         { label: "Otvori", primary: true, run: () => { reviewed = true; markReviewed(n); if (n.href) ctx.nav(n.href); } },
       ],
       // zatvoreno bez odluke (X, klik izvan) = kao „Kasnije”; zatim prikaži sljedeću nepregledanu
-      onClose: () => setTimeout(() => { shownNotice = null; noticePending = false; if (sess === noticeSession && store.ready && !reviewed && !laterNotices.has(n.id)) laterNotices.add(n.id); if (store.ready) { render(); maybeShowNotice(); } }, 300),
+      onClose: () => { noticeCloseTimer = setTimeout(() => {
+        noticeCloseTimer = null;
+        if (pop?.el?._staleNotice || sess !== noticeSession) return; // FLT-021 (sesija): zatvaranje prozora iz prethodne prijave ne mijenja stanje nove
+        shownNotice = null; noticePending = false; if (store.ready && !reviewed && !laterNotices.has(n.id)) laterNotices.add(n.id); if (store.ready) { render(); maybeShowNotice(); }
+      }, 300); },
     });
   }, 350);
 }
@@ -205,6 +260,7 @@ ctx.on("more", () => {
     : GROUPS.map(([id, label]) => { const it = rest.filter((p) => (p.group || "") === id); return it.length ? `${label ? `<div class="more-group">${esc(label)}</div>` : ""}<div class="list">${it.map(item).join("")}</div>` : ""; }).join("");
   import("./ui.js").then(({ modal }) => modal({ title: "Više", body }));
 });
+ctx.on("preview-exit", () => { store.setPreview(null); ctx.nav("prava"); toast("Pregled završen"); });
 ctx.on("nav-group", (el) => {
   const o = navOpen(); const g = el.dataset.g; o[g] = o[g] === false;
   try { localStorage.setItem(NAV_KEY, JSON.stringify(o)); } catch { /* nije bitno */ }
@@ -236,6 +292,10 @@ function demoButtons() {
 }
 /* ---------- Prijava, poslovnice, sinkronizacija ---------- */
 function renderLogin(err = "") {
+  // FLT-021 (sesija): odjava odmah završava prijavu za skočne obavijesti – otvoreni prozori su iz stare prijave, zakazani pozivi se brišu
+  document.querySelectorAll(".modal-overlay .popup").forEach((x) => { x.closest(".modal-overlay")._staleNotice = true; });
+  clearTimeout(noticeShowTimer); noticeShowTimer = null; clearTimeout(noticeCloseTimer); noticeCloseTimer = null;
+  noticeSession++;
   closeAllModals(); // FLT-021: odjava zatvara skočnu obavijest
   noticePending = false; shownNotice = null; // FLT-021: odjava oslobađa stanje skočnog prozora za sljedeću prijavu
   laterNotices.clear(); // FLT-021: „Kasnije” vrijedi samo za tu prijavu; nakon nove prijave nepregledane se opet prikažu
@@ -361,7 +421,8 @@ ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: store.pending ?
 } }));
 
 /* ---------- Učitavanje i sinkronizacija ---------- */
-const sigOf = (rows) => rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
+// PER-142: potpis uključuje uloge, prava i poslovnice članova – inače se promjena prava (bez promjene zapisa) ne učita dok se ne promijeni neki zapis
+const sigOf = (rows) => rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + rows.members.map((m) => m.user_id + ":" + m.role + ":" + m.active + ":" + JSON.stringify(m.rights ?? null)).sort().join(",") + "|" + (rows.memberBranches || []).map((x) => x.user_id + ":" + x.branch_id).sort().join(",") + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
 async function pull(userId) {
   const ctl = loadCtl;
   const rows = await db.fetchAll(userId, ctl?.signal);

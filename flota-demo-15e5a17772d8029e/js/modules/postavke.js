@@ -10,7 +10,7 @@ import { TYPES as ROK_TYPES, rokTypes } from "./rokovi.js";
 export const VERSION = APP_VERSION;
 const ROLE_LABEL = { admin: "Administrator", driver: "Vozač" };
 // P1-3: uloge u bazi
-const DB_ROLE_LABEL = { admin: "Uprava", voditelj: "Voditelj poslovnice", vozac: "Vozač" };
+const DB_ROLE_LABEL = { admin: "Uprava", odjel: "Odjel flote", voditelj: "Voditelj poslovnice", vozac: "Vozač" };
 const roleLabel = (u) => DB_ROLE_LABEL[u.dbRole] || ROLE_LABEL[u.role] || "Vozač";
 const genPass = () => { const A = "abcdefghjkmnpqrstuvwxyz23456789"; const a = new Uint8Array(10); crypto.getRandomValues(a); return Array.from(a, (b) => A[b % A.length]).join(""); };
 const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "").slice(0, 30);
@@ -78,10 +78,10 @@ export default {
       const m = formModal({
         title: "Novi korisnik", submitLabel: "Otvori prijavu", intro: "Vozač se prijavljuje korisničkim imenom i lozinkom (e-mail nije potreban). Lozinku mu predaj osobno.",
         fields: [{ name: "name", label: "Ime i prezime", required: true, full: true }, { name: "username", label: "Korisničko ime", required: true, placeholder: "npr. ivan.horvat" },
-          { name: "role", label: "Uloga", type: "select", options: [["vozac", "Vozač"], ["voditelj", "Voditelj poslovnice"], ["admin", "Uprava (vidi sve)"]] },
+          { name: "role", label: "Uloga", type: "select", options: [["vozac", "Vozač"], ["voditelj", "Voditelj poslovnice"], ["odjel", "Odjel flote"], ["admin", "Uprava (vidi sve)"]] },
           { name: "branchId", label: "Poslovnica", type: "select", options: ctx.branchOptions() },
           { name: "password", label: "Lozinka (min. 8 znakova)", required: true, value: genPass() }],
-        async onSubmit(f) { if (f.role === "voditelj" && !(m?.el?.querySelectorAll?.('[name="un-br"]:checked') || []).length) { toast("Voditelju odaberi barem jednu poslovnicu."); return false; } const j = await call({ action: "create", name: f.name, username: f.username.trim().toLowerCase(), role: f.role, branchId: f.branchId || null, password: f.password, branches: f.role === "voditelj" ? [...(m?.el?.querySelectorAll?.('[name="un-br"]:checked') || [])].map((x) => x.value) : undefined }, null);
+        async onSubmit(f) { if (f.role === "voditelj" && !(m?.el?.querySelectorAll?.('[name="un-br"]:checked') || []).length) { toast("Voditelju odaberi barem jednu poslovnicu."); return false; } const j = await call({ action: "create", name: f.name, username: f.username.trim().toLowerCase(), role: f.role /* PER-142 (Damir 18:16): flota-users izravno otvara i Odjel flote */, branchId: f.branchId || null, password: f.password, branches: f.role === "voditelj" ? [...(m?.el?.querySelectorAll?.('[name="un-br"]:checked') || [])].map((x) => x.value) : undefined }, null);
           if (j) modal({ title: "Prijava je otvorena", body: '<p>Predaj korisniku:</p><dl class="kv"><dt>Korisničko ime</dt><dd><b>' + esc(j.user.username) + '</b></dd><dt>Lozinka</dt><dd>ona koju si upisao</dd></dl><p class="muted">Lozinka se ne sprema u programu i kasnije se ne može vidjeti — samo promijeniti.</p>', footer: '<button class="btn btn-primary" data-close>U redu</button>' }); },
       });
       // P1-3: voditelj poslovnice – odabir jedne ili više poslovnica (vidljivo samo kad je uloga Voditelj poslovnice)
@@ -104,7 +104,7 @@ export default {
     ctx.on("u-role", (el) => {
       const u = store.tenant.users.find((x) => x.id === el.dataset.id); if (!u) return;
       const cur = u.dbRole || (u.role === "admin" ? "admin" : "vozac");
-      const opts = [["admin", "Uprava (vidi sve)"], ["voditelj", "Voditelj poslovnice"], ["vozac", "Vozač"]].map(([v, l]) => '<option value="' + v + '"' + (v === cur ? " selected" : "") + '>' + l + '</option>').join("");
+      const opts = [["admin", "Uprava (vidi sve)"], ["odjel", "Odjel flote"], ["voditelj", "Voditelj poslovnice"], ["vozac", "Vozač"]].map(([v, l]) => '<option value="' + v + '"' + (v === cur ? " selected" : "") + '>' + l + '</option>').join("");
       const brs = ctx.branches().map((b) => '<label class="check-row" style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="ur-br" value="' + esc(b.id) + '"' + ((u.branches || []).includes(b.id) ? " checked" : "") + '> ' + esc(b.name) + '</label>').join("");
       const m = modal({ title: "Uloga i poslovnice", body: '<p class="muted">Korisnik: <b>' + esc(u.name) + '</b></p><div class="form-group"><label class="form-label" for="ur-role">Uloga</label><select class="select" id="ur-role">' + opts + '</select></div>' +
         '<div class="form-group" id="ur-brs"><label class="form-label">Poslovnice voditelja (vidi samo njih)</label>' + (brs || '<p class="muted">Nema poslovnica.</p>') + '</div><p class="form-error" id="ur-err" hidden></p>',
@@ -152,6 +152,7 @@ function render(ctx) {
       '<div class="row" style="gap:16px;align-items:center;flex-wrap:wrap"><div class="logo-box">' + (st.logo ? '<img src="' + st.logo + '" alt="Logo">' : icon("image-plus", "icon-lg")) + '</div>' +
       '<dl class="kv grow" style="margin:0"><dt>Naziv</dt><dd>' + esc(t.name) + '</dd><dt>Grad</dt><dd>' + esc(t.city || "—") + '</dd><dt>Boja</dt><dd><span class="swatch" style="background:' + esc(st.accent || "#F59E0B") + '"></span> ' + esc(st.accent || "zadana (DH-Logix)") + (st.accent ? ' <button class="btn btn-ghost btn-small" data-act="co-accent-reset">Vrati zadanu</button>' : "") + '</dd></dl></div>' +
       '<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><label class="btn btn-secondary">' + icon("upload") + ' ' + (st.logo ? "Zamijeni logo" : "Dodaj logo") + '<input type="file" accept="image/png,image/jpeg,image/webp" data-input="co-logo" hidden></label>' + (st.logo ? '<button class="btn btn-secondary" data-act="co-logo-del">' + icon("trash-2") + ' Ukloni logo</button>' : "") + '<a class="btn btn-secondary" href="#/poslovnice">' + icon("building-2") + ' Poslovnice (' + ctx.branches().length + ')</a><a class="btn btn-secondary" href="#/uvoz">' + icon("file-up") + ' Uvoz iz CSV/Excela</a></div></div>' +
+    '<div class="card"><div class="card-head"><h3>Poslovnice i prava</h3></div><div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn btn-secondary" href="#/poslovnice">Poslovnice</a><a class="btn btn-secondary" href="#/prava">Prava pristupa</a><a class="btn btn-secondary" href="#/uvoz">Uvoz podataka</a></div></div>' +
     usersCard(ctx) +
     '<div class="card"><div class="card-head"><h3>Vozni park</h3></div><dl class="kv"><dt>Vrste vozila</dt><dd>' + esc(ctx.vehicleTypes().join(", ")) + ' <button class="btn btn-ghost btn-small" data-act="vt-edit">Uredi</button></dd>' +
       '<dt>Rokovi</dt><dd>' + esc(Object.values(ROK_TYPES).map((x) => x.label).concat(extra).join(", ")) + ' <button class="btn btn-ghost btn-small" data-act="rt-edit">Dodaj svoje</button></dd></dl>' +

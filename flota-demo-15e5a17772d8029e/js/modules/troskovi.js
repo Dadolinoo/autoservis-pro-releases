@@ -69,7 +69,7 @@ export default {
         catch (e) { console.warn("Račun nije poslan, spremam ga u zapis", e?.message || e); photo = photoState.fuel; }
       }
       const station = g("fu-st").value.trim().slice(0, 80);
-      store.add("troskovi", { vehicleId: v.id, driverId: store.user.id, date: datumTocenja(g("fu-d")), cat: "gorivo", liters: l, amount: a, km: km || v.km, station, receipt, photo, note: station });
+      store.add("troskovi", { vehicleId: v.id, driverId: store.user.id, date: datumTocenja(g("fu-d")), cat: "gorivo", liters: l, amount: a, km: km || v.km, station, receipt, photo, note: station, ...(g("fu-oib")?.value.trim() ? { oib: g("fu-oib").value.trim().slice(0, 11) } : {}) });
       if (km && km > v.km) store.update("vozila", v.id, { km });
       photoState.fuel = null; ctx.rerender(); toast("Točenje goriva spremljeno");
     });
@@ -124,6 +124,7 @@ function renderDriver(ctx) {
     <div class="form-group"><label class="form-label" for="fu-a">Iznos (€) *</label><input class="input" id="fu-a" type="number" step="0.01" inputmode="decimal" placeholder="npr. 98,50"></div>
     <div class="form-group"><label class="form-label" for="fu-km">Stanje brojila (km)</label><input class="input" id="fu-km" type="number" inputmode="numeric" value="${v.km}"></div>
     <div class="form-group"><label class="form-label" for="fu-d">Datum</label><input class="input" id="fu-d" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+    <div class="form-group"><label class="form-label" for="fu-oib">OIB izdavatelja (s računa)</label><input class="input" id="fu-oib" inputmode="numeric" maxlength="11" autocomplete="off"></div>
     <div class="form-group"><label class="form-label" for="fu-st">Benzinska postaja</label><input class="input" id="fu-st" placeholder="npr. INA Jankomir" autocomplete="off"></div></div>
     <div class="ocr-gumbi" style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn btn-secondary" style="flex:1" data-act="racun-slikaj">${icon("camera")} Slikaj račun</button><button type="button" class="btn btn-secondary" style="flex:1" data-act="racun-galerija">${icon("image-plus")} Iz galerije</button></div>
     <input type="file" accept="image/*" capture="environment" data-input="racun-ocr" id="racun-ocr-kamera" hidden><input type="file" accept="image/*" data-input="racun-ocr" id="racun-ocr-galerija" hidden>
@@ -143,6 +144,9 @@ const POLJA = [
   { k: "iznos", id: "fu-a", label: "Iznos (€)", vrsta: "broj" },
   { k: "datum", id: "fu-d", label: "Datum", vrsta: "datum" },
   { k: "postaja", id: "fu-st", label: "Benzinska postaja", vrsta: "tekst" },
+  // PER-142 (Damir 17:05): cijena po litri i OIB s računa
+  { k: "cijena", id: "fu-cj", label: "Cijena po litri (€/l)", vrsta: "broj", samoInfo: true },
+  { k: "oib", id: "fu-oib", label: "OIB izdavatelja", vrsta: "tekst" },
 ];
 const prikaz = (p, v) => (v === null || v === undefined || v === "" ? "" : p.vrsta === "broj" ? fmt2(v).replace(".", ",") : p.vrsta === "datum" ? hrDatum(v) : String(v));
 const vrijednostPolja = (p) => { const el = document.getElementById(p.id); return el ? String(el.value || "").trim() : ""; };
@@ -192,9 +196,10 @@ function potvrdaRacuna(ctx, out) {
     const nap = !ima ? ' <span class="muted">(nije pronađeno – upiši ručno)</span>' : r.sigurno?.[p.k] === false ? ' <span class="muted">(provjeri)</span>' : "";
     const tip = p.vrsta === "datum" ? 'type="date"' : p.vrsta === "broj" ? 'type="number" step="0.01" inputmode="decimal"' : 'type="text"';
     return '<div class="form-group ocr-red" data-k="' + p.k + '"><label class="form-label" for="ocr-' + p.k + '">' + p.label + nap + '</label>' +
-      '<input class="input" id="ocr-' + p.k + '" ' + tip + ' value="' + esc(val) + '">' +
+      '<input class="input" id="ocr-' + p.k + '" ' + tip + ' value="' + esc(val) + '"' + (p.samoInfo ? ' readonly title="Izračunato: iznos / litre"' : "") + '>' +
       (sukob ? '<label class="ocr-prepisi" style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px"><input type="checkbox" data-prepisi="' + p.k + '"> <span>Prepiši upisano (u obrascu je: <b>' + esc(prikaz(p, p.vrsta === "broj" ? +String(staro).replace(",", ".") : staro)) + "</b>)</span></label>" : "") + "</div>";
   };
+  if ((r.cijena === null || r.cijena === undefined) && r.iznos && r.litre) { r.cijena = Math.round((r.iznos / r.litre) * 1000) / 1000; r.sigurno = { ...(r.sigurno || {}), cijena: false }; }
   const naslo = POLJA.filter((p) => r[p.k] !== null && r[p.k] !== undefined).length;
   const mm = modal({ title: "Provjeri podatke s računa", cls: "ocr-racun ocr-potvrda",
     body: '<p class="sec" style="margin:0 0 12px">' + (naslo ? "Prepoznato s fotografije. Provjeri i po potrebi ispravi." : "S računa nisam uspio pročitati podatke. Upiši ih ručno.") + " Ništa se ne sprema dok ne dodirneš „Spremi točenje”.</p>" + POLJA.map(red).join("") + (r.oib ? '<p class="muted" style="font-size:13px">OIB na računu: ' + esc(r.oib) + "</p>" : ""),
@@ -206,6 +211,7 @@ function potvrdaRacuna(ctx, out) {
       if (!v) continue;
       const cb = mm.el.querySelector('[data-prepisi="' + p.k + '"]');
       if (cb && !cb.checked) continue; // upisano se ne prepisuje bez „Prepiši”
+      if (p.samoInfo) continue; // cijena po litri je samo za provjeru (iznos / litre)
       const el = document.getElementById(p.id); if (!el) continue;
       if (p.vrsta === "broj") { const x = +v.replace(",", "."); if (!Number.isFinite(x)) continue; el.value = fmt2(x); }
       else if (p.vrsta === "datum") { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) continue; el.value = v; }
