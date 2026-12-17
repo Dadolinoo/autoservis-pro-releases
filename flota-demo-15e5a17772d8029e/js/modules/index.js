@@ -1,3 +1,6 @@
+/* DEMO 17.12.2026: nove mogućnosti Potrošnja po vozilu i Mjesečni izvještaj (uvoz na vrhu da se ne sudara s demo Zadacima na kraju popisa). */
+import potrosnjaVozila from "./potrosnja-vozila.js";
+import izvjestajMjesecni from "./izvjestaj-mjesecni.js";
 /* REGISTAR MODULA — jedino mjesto koje treba mijenjati za dodavanje/izbacivanje modula.
    Redoslijed = redoslijed sijanja demo podataka (vozila moraju biti prva; kazne dolaze nakon putnih naloga i rezervacija).
    Novi modul: napravi datoteku po predlošku iz README.md i dodaj red ovdje.
@@ -30,6 +33,7 @@ import zahtjevi from "./zahtjevi.js";
 
 export const MODULES = [
   vozila, poslovnice, rokovi, servisi, kilometraza, troskovi, kvarovi, dokumenti,
+  potrosnjaVozila, izvjestajMjesecni,
   nalozi, rezervacije, primopredaja, stete, vozacirokovi, gume, potrosnja, kazne, servisveza,
   pregled, upozorenja, vozac, uvoz, pin, postavke, zahtjevi,
 ];
