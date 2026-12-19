@@ -6,6 +6,8 @@ import { refreshLicence, statusFor, statusText } from "./licence.js";
 import { APP_VERSION } from "./config.js";
 import { esc, icon, fmtNum, rng, todayISO, daysUntil, fromISO, iso, addDays } from "./util.js";
 import { MODULES } from "./modules/index.js";
+import { taskNotices, taskNoticeSignature, taskReadKey, readTaskNotices, markTaskNoticeRead } from "./task-notices.js";
+import { createNoticeAudio, createNoticeTracker, isFaultNotice } from "./notice-audio.js";
 import { popup, closeAllModals, initGalleries, toast, confirmBox, showPhoto, modal } from "./ui.js";
 
 const handlers = {};
@@ -148,6 +150,17 @@ function navModel(role) {
 }
 const pageBadge = (p) => { try { return p.badge?.(ctx) || 0; } catch { return 0; } };
 
+function taskReadStorage() { try { return globalThis.localStorage; } catch { return undefined; } }
+function currentTaskNotices() {
+  if (!store.ready || store.preview) return [];
+  const { companyId, userId } = store.meta;
+  const role = store.role;
+  const route = role === "driver" ? "moji-zadaci" : "zahtjevi";
+  if (!pagesFor(role).some((p) => p.route === route)) return [];
+  const read = readTaskNotices(taskReadStorage(), companyId, userId);
+  return taskNotices(store.taskRows, { companyId, userId, role }).filter((n) => !read.has(n.key));
+}
+let taskFocusHash = "";
 function render() {
   alertCache = null;
   if (!store.ready) { const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
@@ -161,8 +174,14 @@ function render() {
   const { nav, main, rest } = navModel(role);
   const alertCount = role === "admin" ? ctx.alerts().length : 0;
   const unreadN = store.unread().length;
-  const countBadge = (p) => { const n = p.route === "upozorenja" ? alertCount : pageBadge(p); return n ? `<span class="badge-count">${n}</span>` : ""; };
-  const navItem = (p) => `<a class="nav-item ${p.route === route ? "active" : ""}" href="#/${p.route}" ${p.route === route ? 'aria-current="page"' : ""}>${icon(p.icon, "icon-md")}<span class="nav-label">${esc(p.title)}</span>${countBadge(p)}</a>`;
+  const taskPending = currentTaskNotices();
+  const taskNewest = taskPending[0];
+  const soundReady = soundOn() && noticeAudio.ready();
+  const soundAction = soundReady ? "Isključi zvuk obavijesti" : "Uključi i isprobaj zvuk obavijesti";
+  const badgeFor = (p) => pageBadge(p) + (["zadaci", "zahtjevi", "moji-zadaci"].includes(p.route) ? taskPending.length : 0);
+  const countBadge = (p) => { const n = p.route === "upozorenja" ? alertCount : badgeFor(p); return n ? `<span class="badge-count">${n}</span>` : ""; };
+  const isNavActive = (p) => p.route === route || (p.route === "troskovi" && (route === "potrosnja-vozila" || route === "izvjestaj-mjesecni"));
+  const navItem = (p) => `<a class="nav-item ${isNavActive(p) ? "active" : ""}" href="#/${p.route}" ${isNavActive(p) ? 'aria-current="page"' : ""}>${icon(p.icon, "icon-md")}<span class="nav-label">${esc(p.title)}</span>${countBadge(p)}</a>`;
   const navHtml = role !== "admin" || SIMPLE_NAV ? nav.map(navItem).join("") : GROUPS.map(([id, label]) => {
     const items = nav.filter((p) => (p.group || "") === id); if (!items.length) return "";
     if (!id) return items.map(navItem).join("");
@@ -170,7 +189,7 @@ function render() {
     const n = items.reduce((s, p) => s + (p.route === "upozorenja" ? alertCount : pageBadge(p)), 0);
     return `<div class="nav-group ${isOpen ? "open" : ""}"><button class="nav-group-head" data-act="nav-group" data-g="${id}" aria-expanded="${isOpen}">${esc(label)}${!isOpen && n ? `<span class="badge-count">${n}</span>` : ""}<span class="ng-chev">${icon("chevron-down")}</span></button>${isOpen ? `<div class="nav-group-items">${items.map(navItem).join("")}</div>` : ""}</div>`;
   }).join("");
-  const one = (p) => `<a class="bn-item ${p.route === route ? "on" : ""}" href="#/${p.route}">${icon(p.icon)}<span>${esc(p.short || p.title)}</span>${pageBadge(p) ? `<span class="badge-count">${pageBadge(p)}</span>` : ""}</a>`;
+  const one = (p) => `<a class="bn-item ${isNavActive(p) ? "on" : ""}" href="#/${p.route}">${icon(p.icon)}<span>${esc(p.short || p.title)}</span>${badgeFor(p) ? `<span class="badge-count">${badgeFor(p)}</span>` : ""}</a>`;
   const bn = main.map(one).join("") + (rest.length ? `<button class="bn-item ${rest.some((p) => p.route === route) ? "on" : ""}" data-act="more">${icon("ellipsis")}<span>Više</span></button>` : "");
 
   const pv = store.preview;
@@ -192,19 +211,30 @@ function render() {
           ${role === "admin" && moduleOn("upozorenja") ? `<a class="icon-button" href="#/upozorenja" aria-label="Upozorenja">${icon("bell", "icon-md")}${alertCount ? `<span class="dot">${alertCount}</span>` : ""}</a>` : ""}
           <button class="icon-button" data-act="tema" aria-pressed="${themeLight()}" aria-label="${themeLight() ? "Prebaci na tamnu temu" : "Prebaci na svijetlu temu"}" title="${themeLight() ? "Tamna tema" : "Svijetla tema"}">${icon(themeLight() ? "moon" : "sun", "icon-md")}</button>
           ${branchSelect(role)}${syncChip()}
-          ${role === "admin" ? `<button class="icon-button" data-act="zvuk" aria-pressed="${soundOn()}" aria-label="${soundOn() ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"}" title="${soundOn() ? "Zvuk obavijesti uključen – klikni za isključivanje" : "Zvuk obavijesti isključen – klikni za uključivanje"}">${icon(soundOn() ? "volume-2" : "volume-x", "icon-md")}</button>` : ""}
+          <button type="button" class="icon-button" data-act="zvuk" aria-pressed="${soundReady}" aria-label="${soundAction}" title="${soundAction}">${icon(soundReady ? "volume-2" : "volume-x", "icon-md")}</button>
           <button class="icon-button" data-act="logout" aria-label="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}" title="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}">${icon("log-out", "icon-md")}</button>
           <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role !== "admin" ? "Vozač" : pv ? (pv.dbRole === "odjel" ? "Odjel flote (pregled)" : "Voditelj (pregled)") : store.isUprava ? "Uprava" : store.isOdjel ? "Odjel flote" : "Voditelj poslovnice"}</span></div>
         </div>
       </header>
+      ${taskNewest ? `<aside class="task-notice" aria-label="Obavijesti o zadacima">
+        <div class="task-notice-copy" role="status"><strong>${esc(taskNewest.title)}${taskPending.length > 1 ? ` <span>· +${taskPending.length - 1}</span>` : ""}</strong><span>${esc(taskNewest.text)}</span></div>
+        <button type="button" class="btn btn-primary btn-small" data-act="task-notice-open" data-id="${esc(taskNewest.id)}">Otvori zadatak</button>
+      </aside>` : ""}
       <div class="page page-enter${roCls}" id="page" data-module="${esc(page.module)}">${safe(() => page.render(ctx, param), page)}</div>
       <footer class="app-footer">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</footer>
     </main>
   </div></div>
   <nav class="bottom-nav" aria-label="Glavna navigacija">${bn}</nav>`;
-  window.scrollTo(0, 0);
+  const taskPage = route === "zahtjevi" || route === "moji-zadaci";
+  if (taskPage && param && taskFocusHash !== location.hash) {
+    taskFocusHash = location.hash;
+    const target = root.querySelector("[data-task-target]");
+    if (target) { target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" }); }
+    else window.scrollTo(0, 0);
+  } else if (!taskPage || !param) { taskFocusHash = ""; window.scrollTo(0, 0); }
   document.title = `${page.title} · DH-Logix Flota`;
   maybeShowNotice();
+  syncNoticeAudio(taskPending);
   hydratePhotos();
 }
 
@@ -488,16 +518,30 @@ function formBusy() {
   return [...document.querySelectorAll(".modal-overlay.show")].some((o) => !o.querySelector(".modal.popup"));
 }
 let loadCtl = null, pullSeq = 0, appliedSeq = 0;
+ctx.on("task-notice-open", (el) => {
+  const item = currentTaskNotices().find((n) => n.id === el.dataset.id);
+  if (!item) return;
+  const { companyId, userId } = store.meta;
+  markTaskNoticeRead(taskReadStorage(), companyId, userId, item.key);
+  taskFocusHash = "";
+  ctx.nav(item.route + "/" + encodeURIComponent(item.id));
+});
+window.addEventListener("storage", (e) => {
+  if (!store.ready || formBusy()) return;
+  const { companyId, userId } = store.meta;
+  if (e.key === taskReadKey(companyId, userId)) render();
+});
 ctx.on("branch-filter", (el) => { store.setBranchFilter(el.value); render(); });
 ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: (store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : (demoAccounts() ? "Vratit ćete se na odabir uloge." : "Za ponovnu prijavu trebat će korisničko ime i lozinka.")) + (store.rejected.length ? " Oblak nije prihvatio " + store.rejected.length + " " + izmjena(store.rejected.length) + ": ostaju sačuvane na ovom uređaju i ponovno se prikazuju nakon prijave." : ""), okLabel: demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava", danger: true, onOk: async () => {
   if (store.pending) { await flushReport(); if (store.pending) { toast("Izmjene još nisu poslane. Spoji se na internet pa probaj ponovno."); return; } }
   stopLive();
+  noticeTracker.reset();
   const uid = store.meta?.userId; loadCtl?.abort(); loadCtl = null; appliedSeq = ++pullSeq; await db.signOut(); if (uid) store.forget(uid); store.clear(); lastSig = ""; clearInterval(syncTimer); syncTimer = null; location.hash = "#/"; render();
 } }));
 
 /* ---------- Učitavanje i sinkronizacija ---------- */
 // PER-142: potpis uključuje uloge, prava i poslovnice članova – inače se promjena prava (bez promjene zapisa) ne učita dok se ne promijeni neki zapis
-const sigOf = (rows) => rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + rows.members.map((m) => m.user_id + ":" + m.role + ":" + m.active + ":" + JSON.stringify(m.rights ?? null)).sort().join(",") + "|" + (rows.memberBranches || []).map((x) => x.user_id + ":" + x.branch_id).sort().join(",") + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
+const sigOf = (rows) => taskNoticeSignature(rows.records) + "|" + JSON.stringify(rows.records.filter((r) => r.collection === "obavijesti" && isFaultNotice(r.data)).map((r) => [r.id, r.data.read, r.updated_at]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))) + "|" + rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + rows.members.map((m) => m.user_id + ":" + m.role + ":" + m.active + ":" + JSON.stringify(m.rights ?? null)).sort().join(",") + "|" + (rows.memberBranches || []).map((x) => x.user_id + ":" + x.branch_id).sort().join(",") + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
 async function pull(userId) {
   const ctl = loadCtl, seq = ++pullSeq;
   const rows = await db.fetchAll(userId, ctl?.signal);
@@ -593,23 +637,25 @@ async function livePull() {
 const SOUND_KEY = "dh-logix-flota.zvuk";
 export function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch { return true; } }
 function setSound(on) { try { localStorage.setItem(SOUND_KEY, on ? "on" : "off"); } catch { /* bez pohrane */ } }
-function audio() { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ac = (audio.ac ||= new AC()); if (ac.state === "suspended") ac.resume().catch(() => {}); return ac; }
-function tone(ac, freq, at, len, type = "sine", vol = 0.2) {
-  const o = ac.createOscillator(), g = ac.createGain(); const t = ac.currentTime + at;
-  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
-}
-function beep(urgent = false) {
-  if (!soundOn()) return;
-  try { const ac = audio(); if (!ac) return;
-    if (urgent) { for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) tone(ac, 1175, k * 0.9 + i * 0.2, 0.14, "square", 0.16); }
-    else tone(ac, 880, 0, 0.45);
-  } catch { /* zvuk nije dostupan */ }
-}
+const noticeAudio = createNoticeAudio(() => window.AudioContext || window.webkitAudioContext, soundOn);
+const noticeTracker = createNoticeTracker();
 const isUrgent = (n) => n.tone === "danger" && /^Novi kvar/.test(n.title || "");
+function syncNoticeAudio(taskPending) {
+  if (!store.ready || store.preview) return;
+  const { companyId, userId } = store.meta;
+  const events = taskPending.map((n) => ({ key: "task:" + n.key, kind: "task" }));
+  if (store.role === "admin" && canDo("kvarovi", "pregled")) {
+    for (const r of store.faultNotices) if (!r.data.read && r.data.by !== userId) {
+      events.push({ key: "fault:" + r.id, kind: isUrgent(r.data) ? "urgent" : "normal" });
+    }
+  }
+  const fresh = noticeTracker.take(JSON.stringify([companyId, userId]), events);
+  if (!fresh.length || document.visibilityState === "hidden") return;
+  noticeAudio.play(fresh.find((e) => e.kind === "urgent")?.kind || fresh[0].kind);
+}
 function announce(list) {
   const n = list.find(isUrgent) || list[0];
-  beep(list.some(isUrgent));
+  if (!list.some(isFaultNotice)) noticeAudio.play("normal"); // kvar već ima zvuk iz potvrđenog prikaza
   try { if ("Notification" in window && Notification.permission === "granted") { const x = new Notification(n.title || "DH-Logix Flota", { body: (n.text || "") + (list.length > 1 ? ` (+${list.length - 1})` : ""), tag: "flota-" + n.id, icon: "icons/icon-192.png" }); x.onclick = () => { window.focus(); if (n.href) ctx.nav(n.href); x.close(); }; } } catch { /* obavijest preglednika nije dostupna */ }
 }
 window.addEventListener("online", () => sync());
@@ -625,7 +671,23 @@ ctx.flushSoon = (() => { let t = null; return () => { clearTimeout(t); t = setTi
 
 
 handlers.tema = () => { try { localStorage.setItem(THEME_KEY, themeLight() ? "tamna" : "svijetla"); } catch { /* bez pohrane */ } applyTheme(); render(); };
-handlers.zvuk = () => { const on = !soundOn(); setSound(on); render(); if (on) beep(); toast(on ? "Zvuk obavijesti uključen" : "Zvuk obavijesti isključen"); };
+// Preglednik otključava Web Audio tek nakon radnje korisnika; prvi dodir/klik u Floti otključa zvuk bez potrebe da korisnik zasebno klikne zvučnik.
+function primeOnGesture(e) {
+  if (!soundOn() || noticeAudio.ready() || e.target?.closest?.('[data-act="zvuk"]')) return;
+  noticeAudio.prime().then((ok) => {
+    const b = ok && document.querySelector('[data-act="zvuk"]'); if (!b) return;
+    b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "Isključi zvuk obavijesti"); b.setAttribute("title", "Isključi zvuk obavijesti"); b.innerHTML = icon("volume-2", "icon-md");
+  });
+}
+for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, primeOnGesture, { capture: true, passive: true });
+handlers.zvuk = async () => {
+  if (soundOn() && noticeAudio.ready()) { setSound(false); render(); toast("Zvuk obavijesti isključen"); return; }
+  setSound(true);
+  const started = await noticeAudio.prime();
+  const audible = started && noticeAudio.play("test");
+  render();
+  toast(audible ? "Zvuk uključen. Čuješ li probni ton?" : "Zvuk nije pokrenut. Ostani u Floti i ponovno dodirni zvučnik.");
+};
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
   if (a && handlers[a.dataset.act]) { e.preventDefault(); handlers[a.dataset.act](a, e); }

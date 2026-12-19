@@ -8,6 +8,8 @@ import rokovi from "./rokovi.js";
 import servisi from "./servisi.js";
 import kilometraza from "./kilometraza.js";
 import troskovi from "./troskovi.js";
+import potrosnjaVozila from "./potrosnja-vozila.js";
+import izvjestajMjesecni from "./izvjestaj-mjesecni.js";
 import kvarovi from "./kvarovi.js";
 import dokumenti from "./dokumenti.js";
 import nalozi from "./nalozi.js";
@@ -33,7 +35,7 @@ import zadaci from "./zadaci.js";
 import danas from "./danas.js";
 
 export const MODULES = [
-  vozila, poslovnice, rokovi, servisi, kilometraza, troskovi, kvarovi, dokumenti,
+  vozila, poslovnice, rokovi, servisi, kilometraza, troskovi, potrosnjaVozila, izvjestajMjesecni, kvarovi, dokumenti,
   nalozi, rezervacije, primopredaja, stete, vozacirokovi, gume, potrosnja, kazne, servisveza,
   pregled, upozorenja, uvoz, pin, postavke, prava, potvrde, poruke, zahtjevi, zadaci, danas,
 ];

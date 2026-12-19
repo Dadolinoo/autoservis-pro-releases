@@ -420,3 +420,10 @@ html[data-theme="svijetla"] .icon-button,html[data-theme="svijetla"] .btn-second
 html[data-theme="svijetla"] .plate{color:#0F1B33;background:#EEF2F8;border-color:#C9D3E3}
 html[data-theme="svijetla"] .modal,html[data-theme="svijetla"] .popup{background:#FFFFFF;color:var(--text-primary)}
 html[data-theme="svijetla"] input,html[data-theme="svijetla"] select,html[data-theme="svijetla"] textarea{color:#0F1B33;background:#FFFFFF}
+
+/* Obavijesti o zadacima: ostaju vidljive bez prekidanja rada u obrascu. */
+.task-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 24px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--primary-border);background:var(--primary-soft);color:var(--text-primary)}
+.task-notice-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.task-notice-copy strong span{color:var(--text-muted);font-weight:500}
+.task-notice-copy > span{color:var(--text-secondary);font-size:13.5px;overflow-wrap:anywhere}
+@media (max-width:720px){.task-notice{margin:10px 14px 0;flex-direction:column;align-items:stretch}}

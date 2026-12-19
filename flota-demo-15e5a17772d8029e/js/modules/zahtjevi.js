@@ -18,8 +18,10 @@ const itemsHtml = (z, edit) => (z.items || []).length ? '<div class="stack" styl
   : '<div class="check-row"><span class="grow">' + esc(it.t) + '</span>' + (it.ok === true ? '<span class="badge active">Uredno</span>' : it.ok === false ? '<span class="badge expired">Nije uredno</span>' : '<span class="muted">—</span>') + '</div>').join("") + '</div>' : "";
 const photosHtml = (z) => (z.photos || []).length ? '<div class="gallery" style="margin-top:8px">' + z.photos.map((p, i) => '<div class="g-thumb"><img src="' + p + '" alt="Fotografija ' + (i + 1) + '" data-act="zh-photo" data-id="' + esc(z.id) + '" data-i="' + i + '"></div>').join("") + '</div>' : "";
 
-function renderOffice(ctx) {
-  const zs = requests();
+const focusTask = (list, id) => { const i = id ? list.findIndex((z) => z.id === id) : -1; return i > 0 ? [list[i], ...list.slice(0, i), ...list.slice(i + 1)] : list; };
+
+function renderOffice(ctx, taskId) {
+  const zs = focusTask(requests(), taskId);
   const drivers = store.tenant.users.filter((u) => u.dbRole === "vozac" && u.active !== false);
   const form = !canSend(ctx) ? "" : '<div class="card" style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>Novi zahtjev vozaču</h3></div><div class="field-grid">' +
     '<div class="form-group"><label class="form-label" for="zh-drv">Vozač</label><select class="select" id="zh-drv">' + drivers.map((d) => '<option value="' + esc(d.id) + '">' + esc(d.name) + '</option>').join("") + '</select></div>' +
@@ -27,7 +29,7 @@ function renderOffice(ctx) {
     '<div class="form-group" style="grid-column:1/-1"><label class="form-label" for="zh-text">Što vozač treba napraviti</label><input class="input" id="zh-text" value="Poslikaj vozilo i provjeri urednost." maxlength="1000"></div>' +
     '<div class="form-group" style="grid-column:1/-1"><label class="form-label" for="zh-items">Točke provjere (jedna po retku)</label><textarea class="textarea" id="zh-items" rows="4">' + esc(DEFAULT_ITEMS.join("\n")) + '</textarea></div></div>' +
     '<button class="btn btn-primary" data-act="zh-new">' + icon("camera") + ' Pošalji zahtjev</button></div>';
-  const card = (z) => '<div class="card zh-card" data-id="' + esc(z.id) + '" style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>' + esc(ctx.userName(z.driverId)) + (z.vehicleId ? ' · ' + esc(ctx.vehicleLabel(z.vehicleId)) : "") + '</h3>' + badge(z) + '</div>' +
+  const card = (z) => '<div class="card zh-card" data-id="' + esc(z.id) + '"' + (z.id === taskId ? ' data-task-target tabindex="-1"' : '') + ' style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>' + esc(ctx.userName(z.driverId)) + (z.vehicleId ? ' · ' + esc(ctx.vehicleLabel(z.vehicleId)) : "") + '</h3>' + badge(z) + '</div>' +
     '<div class="sec">' + esc(z.text) + '</div><div class="muted" style="font-size:12px">Poslao: ' + esc(z.fromName || "") + ' · ' + esc(String(z.at || "").slice(0, 16).replace("T", " ")) + '</div>' + itemsHtml(z, false) +
     (z.note ? '<div class="sec">Napomena vozača: ' + esc(z.note) + '</div>' : "") + photosHtml(z) +
     (z.stanje === "vraceno" && z.razlog ? '<div class="sec" style="color:var(--danger)">Razlog vraćanja: ' + esc(z.razlog) + '</div>' : "") +
@@ -43,11 +45,11 @@ function driverServiceAlerts(ctx) {
   const plateOf = (a) => (a.vehicleId && mine.size > 1 ? ctx.vehicleLabel(a.vehicleId) : "");
   return '<div class="card" id="driver-alerts" style="margin-top:var(--card-gap)"><div class="card-head"><h3>Servis i rokovi ' + (mine.size > 1 ? "mojih vozila" : "mog vozila") + '</h3>' + (al.length ? '<span class="badge ' + (al.some((a) => a.severity === "danger") ? "expired" : "expiring") + '">' + al.length + '</span>' : "") + '</div><div class="list">' + (al.map((a) => '<div class="list-item driver-alert ' + a.severity + '" data-alert="' + esc(a.module) + '" data-vehicle="' + esc(a.vehicleId || "") + '"><span class="icon-tile ' + a.severity + '">' + icon(a.icon || "triangle-alert", "icon-md") + '</span><div class="grow"><div class="t">' + esc(a.title.split(" — ")[0]).replace(/\s+/g, "\u00a0") + (plateOf(a) ? ' <span class="plate plate-sm">' + esc(plateOf(a)) + '</span>' : "") + '</div><div class="s">' + esc(a.text) + '</div></div><span class="badge ' + (a.severity === "danger" ? "expired" : "expiring") + '">' + (a.severity === "danger" ? "Prekoračeno" : "Uskoro") + '</span></div>').join("") || '<div class="list-item"><span class="sev-dot ok"></span><div class="grow"><div class="t">Sve je uredno</div><div class="s">Nema servisa ni rokova koji uskoro ističu.</div></div></div>') + '</div></div>';
 }
-function renderDriver(ctx) {
+function renderDriver(ctx, taskId) {
   const mine = (potvrde.driverCards ? potvrde.driverCards(ctx) : []).join(""); // vraćeni unosi s razlogom i „Ispravi” (ranije na početnoj vozača)
-  const zs = requests().filter((z) => z.driverId === store.user.id);
+  const zs = focusTask(requests().filter((z) => z.driverId === store.user.id), taskId);
   const card = (z) => { const open = z.stanje === "poslano" || z.stanje === "vraceno";
-    return '<div class="card zh-card" data-id="' + esc(z.id) + '" style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>' + (z.vehicleId ? esc(ctx.vehicleLabel(z.vehicleId)) : "Zahtjev") + '</h3>' + badge(z) + '</div><div class="sec">' + esc(z.text) + '</div>' +
+    return '<div class="card zh-card" data-id="' + esc(z.id) + '"' + (z.id === taskId ? ' data-task-target tabindex="-1"' : '') + ' style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>' + (z.vehicleId ? esc(ctx.vehicleLabel(z.vehicleId)) : "Zahtjev") + '</h3>' + badge(z) + '</div><div class="sec">' + esc(z.text) + '</div>' +
       (z.stanje === "vraceno" && z.razlog ? '<div class="sec" style="color:var(--danger)"><b>Vraćeno:</b> ' + esc(z.razlog) + '</div>' : "") +
       (open ? itemsHtml(z, true) + galleryHtml("zh-" + z.id, { max: 6, label: "Slikaj vozilo" }) + '<div class="form-group" style="margin-top:8px"><label class="form-label" for="zh-note-' + esc(z.id) + '">Napomena</label><input class="input" id="zh-note-' + esc(z.id) + '" maxlength="500"></div><button class="btn btn-primary btn-block" data-act="zh-answer" data-id="' + esc(z.id) + '">' + icon("check") + ' Pošalji odgovor</button>'
         : itemsHtml(z, false) + photosHtml(z)) + '</div>'; };

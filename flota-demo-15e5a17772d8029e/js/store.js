@@ -1,9 +1,12 @@
 /* Pohrana: podaci tvrtke iz oblaka (Supabase) u memoriji + lokalna kopija za rad bez veze.
    Moduli i dalje koriste isti sinkroni API (col/add/update/remove/find); svaka izmjena ide u red čekanja i šalje se u oblak. */
 import { uid } from "./util.js";
+import { isTaskRow } from "./task-notices.js";
+import { isFaultNotice } from "./notice-audio.js";
 import { outbox, LEGACY_BASE, viewMayAdvance } from "./db.js";
 
 export const STATE_V = 3;
+let taskRows = [], faultNotices = [];
 /** FLT-019: poruka kad se ispravak km traži dok vozilo ima neposlanu promjenu km. */
 export const KM_PENDING_MSG = "Ovo vozilo ima neposlanu promjenu kilometraže (treba veza). Pošalji je (ili riješi odbijenu izmjenu) pa ispravi ponovno – inače bi ispravak imao pogrešno početno stanje i baza bi ga odbila.";
 let state = null;            // { v, session:{tenantId,userId}, tenants:{[id]:tenant} }
@@ -95,10 +98,14 @@ outbox.onVersion = (table, id, ver, it) => {
 try { globalThis.addEventListener?.("storage", (e) => { if (!e?.key || !e.key.startsWith("dh-logix-flota.zadnje.") || !e.newValue) return; try { const z = JSON.parse(e.newValue); if (z && z.ver != null && z.table && z.id != null && (!z.uid || z.uid === outbox.uid) && confMine(z)) outbox.onVersion(z.table, z.id, z.ver, z); } catch { /* nije bitno */ } }); } catch { /* bez preglednika */ }
 export const store = {
   get state() { return state; },
+  get taskRows() { return taskRows; },
+  get faultNotices() { return faultNotices; },
   get ready() { return !!state; },
   /** Postavi stanje iz oblaka (rows) ili iz lokalne kopije (cached). */
   init(rows, me) {
     const tenant = buildTenant(rows);
+    taskRows = rows.records.filter(isTaskRow);
+    faultNotices = rows.records.filter((row) => row.company_id === tenant.id && row.collection === "obavijesti" && isFaultNotice(row.data));
     meta = { companyId: tenant.id, userId: me.user_id, role: ROLE[me.role] || "driver", dbRole: me.role };
     outbox.load(me.user_id);
     applyOutbox(tenant);
@@ -107,7 +114,7 @@ export const store = {
     listeners.forEach((f) => f());
   },
   cached(userId) { try { return JSON.parse(localStorage.getItem(CACHE(userId)) || "null"); } catch { return null; } },
-  clear() { state = null; meta = null; preview = null; },
+  clear() { state = null; meta = null; preview = null; taskRows = []; faultNotices = []; },
   forget(userId) { try { localStorage.removeItem(CACHE(userId)); } catch { /* nije bitno */ } },
   get meta() { return meta; },
   save() { listeners.forEach((f) => f()); },
