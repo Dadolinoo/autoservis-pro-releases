@@ -65,7 +65,11 @@ export function mapRows(kind, rows, { branches = [], users = [], vehicles = [] }
       const dates = {}; for (const k of Object.keys(DATE_COLS)) { const d = parseDate(g(k)); if (d === null) errs.push(k + ": neispravan datum"); else if (d) dates[k] = d; }
       const ex = vehicles.find((v) => plateKey(v.plate) === pk);
       const rec = { plate, type: String(g("type")).trim(), make: String(g("make")).trim(), model: String(g("model")).trim(), fuel: String(g("fuel")).trim(), vin: String(g("vin")).trim() };
-      if (km != null && !Number.isNaN(km)) rec.km = Math.round(km); if (year != null && !Number.isNaN(year)) rec.year = Math.round(year);
+      // FLT-005 (Damirova odluka A): uvoz ne smije smanjiti kilometražu postojećeg vozila
+      if (ex && km != null && !Number.isNaN(km) && Math.round(km) < (+ex.km || 0)) errs.push("kilometraža " + Math.round(km) + " manja je od trenutne (" + ex.km + ") – smanjenje je moguće samo ručno kroz „Ispravi kilometre” ili „Uredi vozilo” uz razlog");
+      // FLT-018: dok vozilo ima neposlan ispravak kilometraže, uvoz ne mijenja njegovu kilometražu
+      if (ex && km != null && !Number.isNaN(km) && Math.round(km) !== +ex.km && store.kmLocked(ex.id)) errs.push("vozilo ima neposlan ispravak kilometraže – pričekaj slanje pa uvezi ponovno");
+      if (km != null && !Number.isNaN(km) && !(ex && Math.round(km) === +ex.km)) rec.km = Math.round(km); if (year != null && !Number.isNaN(year)) rec.year = Math.round(year);
       items.push({ line, errs, action: ex ? "upd" : "new", id: ex?.id, rec, branchName: bname, branchId: br?.id || null, newBranch: !!bname && !br, driverId: drv?.id || null, dates });
     }
   });

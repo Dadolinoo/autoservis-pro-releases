@@ -83,6 +83,13 @@ export function fieldHtml(f) {
   return `<div class="form-group ${f.full ? "full" : ""}"><label class="form-label" for="${id}">${esc(f.label)}${f.required ? " *" : ""}</label>${input}${f.help ? `<div class="form-help">${esc(f.help)}</div>` : ""}</div>`;
 }
 
+/** Greška provjere obrasca: formModal je prikazuje u obrascu i ostavlja ga otvorenim (FLT-004/005). */
+export class FormError extends Error { constructor(msg) { super(msg); this.name = "FormError"; this.formError = true; } }
+function showFormError(root, text) {
+  let el = root.querySelector("[data-form-error]");
+  if (!el) { el = document.createElement("div"); el.className = "form-error"; el.setAttribute("role", "alert"); el.dataset.formError = "1"; root.querySelector(".modal-body")?.prepend(el); }
+  el.textContent = "⚠️ " + text;
+}
 /** Obrazac u modalu; onSubmit(values, photos) -> false ostavlja prozor otvorenim. */
 export function formModal({ title, fields, submitLabel = "Spremi", onSubmit, intro = "" }) {
   const photos = {};
@@ -111,7 +118,11 @@ export function formModal({ title, fields, submitLabel = "Spremi", onSubmit, int
     if (bad) { bad.classList.add("invalid"); bad.focus(); return; }
     const values = Object.fromEntries(new FormData(form).entries());
     for (const k of Object.keys(photos)) delete values[k];
-    if (onSubmit(values, photos) !== false) m.close();
+    // FLT-002 (iz fix/flt-019): ako se unos ne može trajno spremiti (LocalSaveError), obrazac ostaje otvoren s unesenim podacima i upozorenjem
+    let res;
+    try { res = onSubmit(values, photos); }
+    catch (e) { if (!e?.localSave && !e?.formError) throw e; showFormError(m.el, e.message); return; }
+    if (res !== false) m.close();
   };
   m.el.querySelector("[data-submit]").addEventListener("click", submit);
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });

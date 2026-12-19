@@ -48,7 +48,7 @@ export default {
 
   driverCards(ctx) {
     const t = todayISO();
-    const mine = active().filter((r) => r.userId === store.user.id && r.to >= t).sort((a, b) => a.from.localeCompare(b.from))[0];
+    const mine = active().filter((r) => r.userId === store.user.id && r.to >= t).sort((a, b) => (a.from || "").localeCompare(b.from || ""))[0];
     if (!mine) return [];
     const d = dayDiff(t, mine.from);
     return [`<a class="card interactive banner" href="#/moje-rezervacije" data-go="moje-rezervacije"><span class="icon-tile">${icon("calendar-range", "icon-lg")}</span><div class="grow"><div class="t">Rezervirano: ${esc(ctx.vehicleLabel(mine.vehicleId))}</div><div class="s">${rangeTxt(mine)} · ${d <= 0 ? "danas" : d === 1 ? "sutra" : `za ${d} dana`}</div></div>${icon("chevron-right")}</a>`];
@@ -56,13 +56,13 @@ export default {
 
   widgets(ctx) {
     const t = todayISO(), tm = iso(addDays(new Date(), 1));
-    const rows = active().filter((r) => r.from <= tm && r.to >= t).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 5);
+    const rows = active().filter((r) => r.from <= tm && r.to >= t).sort((a, b) => (a.from || "").localeCompare(b.from || "")).slice(0, 5);
     return [{ order: 45, col: "side", html: `<div class="card"><div class="card-head"><h3>Rezervacije danas i sutra</h3><a class="btn btn-secondary btn-small" href="#/rezervacije">Kalendar</a></div><div class="list">${rows.map((r) => `<div class="list-item"><span class="icon-tile">${icon("calendar-range", "icon-md")}</span><div class="grow"><div class="t plate">${esc(ctx.vehicleLabel(r.vehicleId))}</div><div class="s">${esc(ctx.userName(r.userId))} · ${rangeTxt(r)}</div></div></div>`).join("") || `<div class="empty">Nema rezervacija.</div>`}</div></div>` }];
   },
 
   vehicleSections(ctx, v) {
     const t = todayISO();
-    const rows = active().filter((r) => r.vehicleId === v.id && r.to >= t).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 4);
+    const rows = active().filter((r) => r.vehicleId === v.id && r.to >= t).sort((a, b) => (a.from || "").localeCompare(b.from || "")).slice(0, 4);
     return [{ col: "side", html: `<div class="card"><div class="card-head"><h3>Nadolazeće rezervacije</h3></div><div class="list">${rows.map((r) => `<div class="list-item"><span class="icon-tile">${icon("calendar-range", "icon-md")}</span><div class="grow"><div class="t">${esc(ctx.userName(r.userId))}</div><div class="s">${rangeTxt(r)} · ${esc(r.purpose)}</div></div></div>`).join("") || `<div class="empty">Nema rezervacija.</div>`}</div></div>` }];
   },
 
@@ -132,7 +132,7 @@ function renderAdmin(ctx) {
     }).join("");
     return `<div class="cal-label"><a class="plate" href="#/vozilo/${v.id}">${esc(v.plate)}</a><span class="muted">${v.driverId ? esc(ctx.userName(v.driverId)) : "zajedničko"}</span></div><div class="cal-track">${bars}</div>`;
   }).join("");
-  const list = active().filter((r) => r.to >= t).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 12);
+  const list = active().filter((r) => r.to >= t).sort((a, b) => (a.from || "").localeCompare(b.from || "")).slice(0, 12);
   return `<div class="page-head"><div><h1 class="page-title">Rezervacija vozila</h1><p class="page-description">Kalendar vozila za idućih ${DAYS} dana. Preklapanje termina nije moguće.</p></div>
     <button class="btn btn-primary" data-act="rz-new">${icon("plus")} Nova rezervacija</button></div>
   <div class="toolbar"><div class="chips"><button class="chip" data-act="rz-shift" data-d="-7">${icon("chevron-left")} Tjedan</button><button class="chip" data-act="rz-today">Danas</button><button class="chip" data-act="rz-shift" data-d="7">Tjedan ${icon("chevron-right")}</button></div><span class="muted">${fmtDate(start)} – ${fmtDate(end)}</span></div>
@@ -151,7 +151,7 @@ function freeList(ctx) {
 
 function renderDriver(ctx) {
   if (!draft.from) { draft.from = draft.to = todayISO(); }
-  const mine = active().filter((r) => r.userId === store.user.id && r.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from));
+  const mine = active().filter((r) => r.userId === store.user.id && r.to >= todayISO()).sort((a, b) => (a.from || "").localeCompare(b.from || ""));
   return `<div class="page-head"><div><h1 class="page-title">Rezervacija vozila</h1><p class="page-description">Odaberi termin pa rezerviraj slobodno zajedničko vozilo.</p></div></div>
   <div class="card" style="margin-bottom:var(--card-gap)"><div class="field-grid">
     <div class="form-group"><label class="form-label" for="rz-from">Od</label><input class="input" id="rz-from" type="date" value="${draft.from}" min="${todayISO()}" data-input="rz-range"></div>

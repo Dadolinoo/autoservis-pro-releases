@@ -1,7 +1,7 @@
 /* Mrežno prvo, predmemorija kao rezerva (aplikacija radi i bez veze).
    FLT-013: predmemorija je vezana uz scope ove instalacije (npr. /autoservis-pro-releases/flota-demo-xyz/), pa više Flota i druge aplikacije
    na istom originu (Mobilna, servis-test...) nikad ne dijele ni brišu tuđe predmemorije. Čisti se samo vlastita zastarjela. */
-const VERZIJA = "0.3.2-p1"; // feat/flt-demo-prijava: 0.3.2 + obavijest uživo + Slikaj račun
+const VERZIJA = "0.3.7";
 const SCOPE = self.registration.scope;
 const PREFIKS = "dh-logix-flota:" + new URL(SCOPE).pathname + ":";
 const CACHE = PREFIKS + VERZIJA;

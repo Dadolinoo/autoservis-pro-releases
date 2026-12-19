@@ -53,7 +53,7 @@ export default {
   },
 
   vehicleSections(ctx, v) {
-    const rows = store.col("stete").filter((s) => s.vehicleId === v.id).sort((a, b) => b.date.localeCompare(a.date));
+    const rows = store.col("stete").filter((s) => s.vehicleId === v.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     return [{ col: "side", html: `<div class="card"><div class="card-head"><h3>Štete i nezgode</h3></div><div class="list">${rows.map((s) => `<div class="list-item"><div class="grow"><div class="t">${esc(s.desc)}</div><div class="s">${fmtDate(s.date)} · ${ST[s.status][0]}</div></div></div>`).join("") || `<div class="empty">Nema prijavljenih šteta.</div>`}</div></div>` }];
   },
 
@@ -90,7 +90,7 @@ export default {
 };
 
 function renderAdmin(ctx) {
-  const rows = store.col("stete").sort((a, b) => (a.status !== "nije_prijavljeno") - (b.status !== "nije_prijavljeno") || b.date.localeCompare(a.date));
+  const rows = store.col("stete").sort((a, b) => (a.status !== "nije_prijavljeno") - (b.status !== "nije_prijavljeno") || (b.date || "").localeCompare(a.date || ""));
   return `<div class="page-head"><div><h1 class="page-title">Štete i nezgode</h1><p class="page-description">Prijave vozača s fotografijama, europsko izvješće i status prijave osiguranju.</p></div></div>
   <div class="stack">${rows.map((s) => `<div class="card"><div class="row wrap"><span class="plate" style="font-size:16px">${esc(ctx.vehicleLabel(s.vehicleId))}</span><span class="badge ${ST[s.status][1]}">${ST[s.status][0]}</span><span class="spacer"></span><span class="muted">${fmtDate(s.date)} ${esc(s.time || "")} · ${esc(ctx.userName(s.driverId))}</span></div>
     <p style="margin:10px 0 4px">${esc(s.desc)}</p><div class="sec" style="font-size:13px">${icon("map-pin")} ${esc(s.place)}</div>

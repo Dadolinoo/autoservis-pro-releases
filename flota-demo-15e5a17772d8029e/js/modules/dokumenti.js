@@ -44,7 +44,7 @@ const row = (d) => `<div class="list-item"><span class="icon-tile">${icon("file-
 
 let f = "sve";
 function render(ctx) {
-  const ds = store.col("dokumenti").filter((d) => f === "sve" || d.kind === f).sort((a, b) => b.date.localeCompare(a.date));
+  const ds = store.col("dokumenti").filter((d) => f === "sve" || d.kind === f).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return `<div class="page-head"><div><h1 class="page-title">Dokumenti</h1><p class="page-description">${store.col("dokumenti").length} dokumenata uz vozila</p></div><button class="btn btn-primary" data-act="doc-new">${icon("plus")} Novi dokument</button></div>
   <div class="toolbar"><div class="chips">${["sve", ...KINDS].map((k) => `<button class="chip ${f === k ? "on" : ""}" data-act="doc-filter" data-v="${k}">${k === "sve" ? "Svi" : k}</button>`).join("")}</div></div>
   <div class="card"><div class="list">${ds.slice(0, 50).map((d) => `<div class="list-item"><span class="icon-tile">${icon("file-text", "icon-md")}</span><div class="grow"><div class="t" style="overflow-wrap:anywhere">${esc(d.name)}</div><div class="s"><a class="plate" href="#/vozilo/${d.vehicleId}">${esc(ctx.vehicleLabel(d.vehicleId))}</a> · ${esc(d.kind)} · ${fmtDate(d.date)}</div></div><button class="icon-button" data-act="doc-open" data-id="${d.id}" aria-label="Otvori">${icon("chevron-right")}</button><button class="icon-button" data-act="doc-del" data-id="${d.id}" aria-label="Obriši">${icon("trash-2")}</button></div>`).join("")}</div></div>`;

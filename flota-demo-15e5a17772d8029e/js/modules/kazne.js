@@ -45,7 +45,7 @@ export default {
     // jedna kazna za koju nema prijedloga vozača (vozilo bez zaduženja, bez naloga i rezervacije)
     const loose = data.vozila.find((v) => !v.driverId);
     if (loose) out.push({ vehicleId: loose.id, type: "kazna", date: iso(addDays(fromISO(today), -3)), time: "21:42", amount: 130, place: "Prekoračenje brzine, D1 Karlovac", driverId: null, source: null, ref: "", confirmed: false, status: "otvoreno", due: iso(addDays(fromISO(today), 12)) });
-    out.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    out.sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.time || "").localeCompare(b.time || ""));
     return { kazne: out.map((k, i) => ({ id: `${tenant.id}-kz${i + 1}`, ...k })) };
   },
 
@@ -63,7 +63,7 @@ export default {
   },
 
   vehicleSections(ctx, v) {
-    const rows = store.col("kazne").filter((k) => k.vehicleId === v.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    const rows = store.col("kazne").filter((k) => k.vehicleId === v.id).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
     return [{ col: "side", html: `<div class="card"><div class="card-head"><h3>Kazne i cestarine</h3><a class="btn btn-secondary btn-small" href="#/kazne">Sve</a></div><div class="list">${rows.map((k) => `<div class="list-item"><span class="icon-tile ${k.type === "kazna" ? "danger" : ""}">${icon(TYPES[k.type][1], "icon-md")}</span><div class="grow"><div class="t">${TYPES[k.type][0]} · ${esc(k.place)}</div><div class="s">${fmtDate(k.date)} ${esc(k.time)} · ${esc(ctx.userName(k.driverId))}</div></div><b>${fmtEur(k.amount)}</b></div>`).join("") || `<div class="empty">Nema zapisa.</div>`}</div></div>` }];
   },
 
@@ -122,7 +122,7 @@ const driverCell = (ctx, k) => {
 
 function renderAdmin(ctx) {
   const all = store.col("kazne");
-  const rows = all.filter((k) => flt === "sve" || k.type === flt).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
+  const rows = all.filter((k) => flt === "sve" || k.type === flt).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.time || "").localeCompare(a.time || ""));
   const sum = (t) => all.filter((k) => k.type === t).reduce((s, k) => s + k.amount, 0);
   const open = all.filter((k) => k.type === "kazna" && k.status === "otvoreno");
   return `<div class="page-head"><div><h1 class="page-title">Kazne, cestarine i ENC</h1><p class="page-description">Pri unosu se vozač automatski predlaže iz putnih naloga i rezervacija vozila.</p></div>
@@ -137,7 +137,7 @@ function renderAdmin(ctx) {
 }
 
 function renderDriver(ctx) {
-  const mine = store.col("kazne").filter((k) => k.driverId === store.user.id && k.confirmed).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+  const mine = store.col("kazne").filter((k) => k.driverId === store.user.id && k.confirmed).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 12);
   return `<div class="page-head"><div><h1 class="page-title">Kazne i cestarine</h1><p class="page-description">Zapisi koji su evidentirani na tvoje ime prema putnim nalozima.</p></div></div>
   <div class="card"><div class="list">${mine.map((k) => `<div class="list-item"><span class="icon-tile ${k.type === "kazna" ? "danger" : ""}">${icon(TYPES[k.type][1], "icon-md")}</span><div class="grow"><div class="t">${TYPES[k.type][0]} · ${esc(k.place)}</div><div class="s">${fmtDate(k.date)} ${esc(k.time)} · ${esc(ctx.vehicleLabel(k.vehicleId))}</div></div><b>${fmtEur(k.amount)}</b></div>`).join("") || `<div class="empty">Nema zapisa na tvoje ime.</div>`}</div></div>`;
 }

@@ -12,10 +12,10 @@ const pad = (n, w = 4) => String(n).padStart(w, "0");
 const noOf = (seq) => `PN-${new Date().getFullYear()}-${pad(seq)}`;
 const nextNo = () => noOf(1 + Math.max(0, ...store.col("nalozi").map((n) => +String(n.no).split("-").pop() || 0)));
 const km = (n) => (n.endKm != null ? n.endKm - n.startKm : null);
-const sortNew = (a, b) => b.startAt.localeCompare(a.startAt);
+const sortNew = (a, b) => (b.startAt || "").localeCompare(a.startAt || "");
 
 export const tripFor = (data, vehicleId, stamp) =>
-  (data.nalozi || []).find((n) => n.vehicleId === vehicleId && n.startAt <= stamp && stamp <= (n.endAt || "9999"));
+  (data.nalozi || []).find((n) => n.vehicleId === vehicleId && n.startAt && n.startAt <= stamp && stamp <= (n.endAt || "9999"));
 
 export default {
   id: "nalozi", title: "Putni nalozi", icon: "route", requires: ["vozila"], group: "voznje", since: 2,
@@ -55,7 +55,7 @@ export default {
     };
     if (tenant.id === "t1") { open(0, 0, "07:30", 0, "Dostava robe"); open(2, 1, "18:10", 3, "Službeni put"); open(4, 0, "08:45", 8, "Sastanak s klijentom"); }
     else open(0, 0, "07:15", 0, "Dostava robe");
-    out.sort((a, b) => a.startAt.localeCompare(b.startAt));
+    out.sort((a, b) => (a.startAt || "").localeCompare(b.startAt || ""));
     return { nalozi: out.map((n, i) => ({ id: `${tenant.id}-pn${i + 1}`, no: noOf(i + 1), ...n })) };
   },
 
@@ -68,12 +68,12 @@ export default {
   driverCards(ctx) {
     const o = store.col("nalozi").find((n) => n.driverId === store.user.id && n.status === "otvoren");
     if (!o) return [];
-    return [`<a class="card interactive banner" href="#/moja-voznja" data-go="moja-voznja"><span class="icon-tile warning">${icon("route", "icon-lg")}</span><div class="grow"><div class="t">Vožnja u tijeku</div><div class="s">${esc(o.route)} · od ${o.startAt.slice(11, 16)} · ${esc(ctx.vehicleLabel(o.vehicleId))}</div></div><span class="btn btn-primary btn-small">Zatvori</span></a>`];
+    return [`<a class="card interactive banner" href="#/moja-voznja" data-go="moja-voznja"><span class="icon-tile warning">${icon("route", "icon-lg")}</span><div class="grow"><div class="t">Vožnja u tijeku</div><div class="s">${esc(o.route)} · od ${(o.startAt || "").slice(11, 16)} · ${esc(ctx.vehicleLabel(o.vehicleId))}</div></div><span class="btn btn-primary btn-small">Zatvori</span></a>`];
   },
 
   alerts(ctx) {
     const now = nowStamp();
-    return store.col("nalozi").filter((n) => n.status === "otvoren" && dayDiff(n.startAt, now) >= 1).map((n) => ({
+    return store.col("nalozi").filter((n) => n.status === "otvoren" && n.startAt && dayDiff(n.startAt, now) >= 1).map((n) => ({
       id: n.id, severity: "warning", sortKey: 4, vehicleId: n.vehicleId, driverId: n.driverId, module: "nalozi", icon: "route", href: "nalozi", adminOnly: true,
       title: `Nezatvoren putni nalog — ${ctx.vehicleLabel(n.vehicleId)}`, text: `${n.no} (${n.route}) otvoren ${fmtDT(n.startAt)}, vozač ${ctx.userName(n.driverId)} još nije upisao završni km.`,
     }));
@@ -82,7 +82,7 @@ export default {
   stats() {
     const open = store.col("nalozi").filter((n) => n.status === "otvoren").length;
     const lim = iso(addDays(new Date(), -30));
-    const k30 = store.col("nalozi").filter((n) => n.status === "zatvoren" && n.startAt.slice(0, 10) >= lim).reduce((s, n) => s + km(n), 0);
+    const k30 = store.col("nalozi").filter((n) => n.status === "zatvoren" && (n.startAt || "").slice(0, 10) >= lim).reduce((s, n) => s + km(n), 0);
     return [{ order: 15, label: "Vožnje u tijeku", value: open, sub: `${fmtNum(k30)} km u zadnjih 30 dana`, icon: "route", href: "nalozi" }];
   },
 
@@ -164,7 +164,7 @@ function renderAdmin(ctx) {
   const rows = filtered(ctx);
   const all = store.col("nalozi");
   const lim = iso(addDays(new Date(), -30));
-  const closed30 = all.filter((n) => n.status === "zatvoren" && n.startAt.slice(0, 10) >= lim);
+  const closed30 = all.filter((n) => n.status === "zatvoren" && (n.startAt || "").slice(0, 10) >= lim);
   const sumKm = closed30.reduce((s, n) => s + km(n), 0);
   return `<div class="page-head"><div><h1 class="page-title">Putni nalozi</h1><p class="page-description">Evidencija vožnji: tko je vozio koje vozilo, kamo i koliko km.</p></div>
     <div class="row wrap no-print"><button class="btn btn-secondary" data-act="n-csv">${icon("download")} Izvoz CSV</button><button class="btn btn-secondary" data-act="n-print">${icon("printer")} Ispis</button><button class="btn btn-primary" data-act="n-new">${icon("plus")} Novi nalog</button></div></div>

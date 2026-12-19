@@ -57,7 +57,7 @@ export default {
 };
 
 function renderAdmin(ctx) {
-  const ks = store.col("kvarovi").sort((a, b) => (a.status === "rijeseno") - (b.status === "rijeseno") || b.date.localeCompare(a.date));
+  const ks = store.col("kvarovi").sort((a, b) => (a.status === "rijeseno") - (b.status === "rijeseno") || (b.date || "").localeCompare(a.date || ""));
   return `<div class="page-head"><div><h1 class="page-title">Kvarovi</h1><p class="page-description">Prijave vozača. Nova prijava stiže kao skočni prozor u sredini ekrana.</p></div></div>
   <div class="stack">${ks.map((k) => `<div class="card"><div class="row wrap"><span class="plate" style="font-size:16px">${esc(ctx.vehicleLabel(k.vehicleId))}</span><span class="badge ${SEV[k.severity][1]}">${SEV[k.severity][0]}</span><span class="spacer"></span><span class="muted">${fmtDate(k.date)} · ${esc(ctx.userName(k.driverId))}</span></div>
     <p style="margin:10px 0 12px">${esc(k.text)}</p>${k.photo ? `<img src="${k.photo}" alt="" style="max-width:240px;border-radius:10px;margin-bottom:12px">` : ""}

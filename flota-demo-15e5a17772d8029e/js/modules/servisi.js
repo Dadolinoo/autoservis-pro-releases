@@ -50,7 +50,7 @@ export default {
   },
 
   vehicleSections(ctx, v) {
-    const hist = store.col("servisi").filter((s) => s.vehicleId === v.id).sort((a, b) => b.date.localeCompare(a.date));
+    const hist = store.col("servisi").filter((s) => s.vehicleId === v.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const last = hist[0];
     return [{ col: "main", html: `<div class="card"><div class="card-head"><h3>Servisi</h3><button class="btn btn-secondary btn-small" data-act="serv-new" data-v="${v.id}">${icon("plus")} Novi servis</button></div>
       ${last?.nextDate ? `<div class="list-item" style="padding-top:0"><span class="icon-tile warning">${icon("calendar-clock", "icon-md")}</span><div class="grow"><div class="t">Sljedeći servis: ${fmtDate(last.nextDate)}</div><div class="s">${last.nextKm ? `ili na ${fmtKm(last.nextKm)} (još ${fmtKm(Math.max(0, last.nextKm - v.km))})` : ""}</div></div>${ctx.badge(daysUntil(last.nextDate))}</div>` : ""}
@@ -80,11 +80,11 @@ export default {
 };
 
 export function latest(vehicleId) {
-  return store.col("servisi").filter((s) => s.vehicleId === vehicleId).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return store.col("servisi").filter((s) => s.vehicleId === vehicleId).sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
 }
 
 function render(ctx) {
-  const all = store.col("servisi").sort((a, b) => b.date.localeCompare(a.date));
+  const all = store.col("servisi").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   const upcoming = ctx.vehicles().map((v) => ({ v, s: latest(v.id) })).filter((x) => x.s?.nextDate || x.s?.nextKm).sort((a, b) => (a.s.nextDate || "9").localeCompare(b.s.nextDate || "9"));
   return `<div class="page-head"><div><h1 class="page-title">Servisi</h1><p class="page-description">Sljedeći servis po datumu ili kilometrima i cijela povijest.</p></div>
     <button class="btn btn-primary" data-act="serv-new">${icon("plus")} Novi servis</button></div>

@@ -1,6 +1,6 @@
 import { esc, icon, fmtNum, fmtKm, fmtDate } from "../util.js";
-import { store } from "../store.js";
-import { formModal, confirmBox, toast } from "../ui.js";
+import { store, KM_PENDING_MSG } from "../store.js";
+import { formModal, confirmBox, toast, FormError } from "../ui.js";
 
 const FLEET = [
   ["ZG 4821-AB", "Kamion", "MAN", "TGL 12.250", 2019, "WMAN08ZZ0KY402118", 312480, "Dizel"],
@@ -131,12 +131,25 @@ function vehicleForm(ctx, v) {
       { name: "fuel", label: "Gorivo", type: "select", options: ["Dizel", "Benzin", "Hibrid", "Električno"], value: v?.fuel || "Dizel" },
       { name: "vin", label: "Broj šasije", value: v?.vin, full: true },
       { name: "km", label: "Kilometraža", type: "number", inputmode: "numeric", value: v?.km ?? 0 },
+      ...(v ? [{ name: "kmReason", label: "Razlog ispravka kilometraže", full: true, placeholder: "samo ako smanjuješ kilometražu", help: "Smanjenje kilometraže je ispravak: razlog je obavezan i ostaje zapisan." }] : []),
       { name: "driverId", label: "Zaduženi vozač", type: "select", options: drivers, value: v?.driverId || "" },
     ],
     onSubmit(f) {
       if (store.isVoditelj && !store.myBranches.includes(f.branchId)) { toast("Voditelj može spremiti vozilo samo u svoju poslovnicu."); return false; }
-      const rec = { ...f, year: +f.year, km: Math.max(0, Math.round(+f.km || 0)), driverId: f.driverId || null, branchId: f.branchId || null };
-      if (v) store.update("vozila", v.id, rec); else store.add("vozila", rec);
+      const { kmReason = "", ...rest } = f;
+      const rec = { ...rest, year: +f.year, km: Math.max(0, Math.round(+f.km || 0)), driverId: f.driverId || null, branchId: f.branchId || null };
+      if (v) {
+        if (rec.km !== v.km && store.kmLocked(v.id)) throw new FormError("Prethodni ispravak kilometraže ovog vozila još nije poslan u oblak (treba veza). Pošalji ga (ili riješi odbijenu izmjenu) pa ispravi ponovno – tako razlog svakog ispravka ostaje zapisan.");
+        // FLT-005 (Damirova odluka A): smanjenje km samo kao ispravak s razlogom; nepromijenjen km se ne šalje
+        const reason = String(kmReason).trim().slice(0, 300);
+        if (rec.km < v.km) {
+          if (store.kmPending(v.id)) throw new FormError(KM_PENDING_MSG); // FLT-019
+          if (reason.length < 3) throw new FormError("Smanjenje kilometraže (" + fmtKm(v.km) + " → " + fmtKm(rec.km) + ") je ispravak: upiši razlog.");
+          rec.kmFix = { from: v.km, to: rec.km, reason, by: store.user.id, at: new Date().toISOString() };
+        } else if (rec.km === v.km) delete rec.km;
+        store.update("vozila", v.id, rec);
+      } else store.add("vozila", rec);
+
       ctx.rerender(); toast(v ? "Vozilo spremljeno" : "Vozilo dodano");
     },
   });

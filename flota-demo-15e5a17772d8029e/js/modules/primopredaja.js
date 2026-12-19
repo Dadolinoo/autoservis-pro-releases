@@ -13,7 +13,7 @@ const FUEL = ["Pun", "3/4", "1/2", "1/4", "Rezerva"];
 const TYPES = { preuzimanje: "Preuzimanje", povrat: "Povrat" };
 const draft = { checks: {}, type: "preuzimanje" };
 const resetDraft = () => { draft.checks = {}; draft.type = "preuzimanje"; galleries.ph = []; };
-const problems = (r) => ITEMS.filter((i) => r.checks[i.k] === "problem");
+const problems = (r) => ITEMS.filter((i) => r.checks?.[i.k] === "problem");
 
 export default {
   id: "primopredaja", title: "Primopredaja vozila", icon: "clipboard-check", requires: ["vozila"], group: "voznje", since: 2,
@@ -36,7 +36,7 @@ export default {
       prob(6, 2, { gume: "problem", svjetla: "problem" }, "Prednja desna guma slabije napuhana, ne radi lijevo kratko svjetlo.", [ph("Prednja desna guma", 200)]);
       prob(1, 0, { cistoca: "problem" }, "Teretni prostor je prljav od prošle dostave.", [ph("Teretni prostor", 160)]);
     } else prob(1, 1, { ostecenja: "problem" }, "Napuknut desni retrovizor.", [ph("Desni retrovizor", 330)]);
-    out.sort((a, b) => a.stamp.localeCompare(b.stamp));
+    out.sort((a, b) => (a.stamp || "").localeCompare(b.stamp || ""));
     return { primopredaje: out.map((r, i) => ({ id: `${tenant.id}-ph${i + 1}`, ...r })) };
   },
 
@@ -54,7 +54,7 @@ export default {
   },
 
   vehicleSections(ctx, v) {
-    const rows = store.col("primopredaje").filter((r) => r.vehicleId === v.id).sort((a, b) => b.stamp.localeCompare(a.stamp)).slice(0, 4);
+    const rows = store.col("primopredaje").filter((r) => r.vehicleId === v.id).sort((a, b) => (b.stamp || "").localeCompare(a.stamp || "")).slice(0, 4);
     return [{ col: "side", html: `<div class="card"><div class="card-head"><h3>Primopredaje</h3><a class="btn btn-secondary btn-small" href="#/primopredaja">Sve</a></div><div class="list">${rows.map((r) => `<div class="list-item" data-act="ph-open" data-id="${r.id}" style="cursor:pointer"><span class="icon-tile ${problems(r).length ? "warning" : "success"}">${icon(problems(r).length ? "triangle-alert" : "circle-check", "icon-md")}</span><div class="grow"><div class="t">${TYPES[r.type]} · ${esc(ctx.userName(r.driverId))}</div><div class="s">${fmtDT(r.stamp)} · gorivo ${esc(r.fuel)}${problems(r).length ? ` · ${problems(r).length} primjedb${problems(r).length === 1 ? "a" : "e"}` : ""}</div></div></div>`).join("") || `<div class="empty">Nema primopredaja.</div>`}</div></div>` }];
   },
 
@@ -70,9 +70,9 @@ export default {
       const m = modal({
         title: `${TYPES[r.type]} · ${ctx.vehicleLabel(r.vehicleId)}`, cls: "modal-wide",
         body: `<dl class="kv" style="margin-bottom:14px"><dt>Vozač</dt><dd>${esc(ctx.userName(r.driverId))}</dd><dt>Vrijeme</dt><dd>${fmtDT(r.stamp)}</dd><dt>Kilometraža</dt><dd>${fmtKm(r.km)}</dd><dt>Gorivo</dt><dd>${esc(r.fuel)}</dd></dl>
-          <div class="list">${ITEMS.map((i) => `<div class="list-item"><span class="icon-tile ${r.checks[i.k] === "problem" ? "danger" : "success"}">${icon(i.icon, "icon-md")}</span><div class="grow"><div class="t">${i.label}</div></div><span class="badge ${r.checks[i.k] === "problem" ? "expired" : "active"}">${r.checks[i.k] === "problem" ? "Problem" : "U redu"}</span></div>`).join("")}</div>
+          <div class="list">${ITEMS.map((i) => `<div class="list-item"><span class="icon-tile ${r.checks?.[i.k] === "problem" ? "danger" : "success"}">${icon(i.icon, "icon-md")}</span><div class="grow"><div class="t">${i.label}</div></div><span class="badge ${r.checks?.[i.k] === "problem" ? "expired" : "active"}">${r.checks?.[i.k] === "problem" ? "Problem" : "U redu"}</span></div>`).join("")}</div>
           ${r.note ? `<p style="margin:14px 0 0"><b>Napomena:</b> ${esc(r.note)}</p>` : ""}
-          ${r.photos.length ? `<div class="gallery" style="margin-top:14px">${r.photos.map((p, i) => `<div class="g-thumb"><img src="${p}" alt="Fotografija ${i + 1}" data-act="ph-photo" data-id="${r.id}" data-i="${i}" style="cursor:zoom-in"></div>`).join("")}</div>` : ""}`,
+          ${(r.photos || []).length ? `<div class="gallery" style="margin-top:14px">${(r.photos || []).map((p, i) => `<div class="g-thumb"><img src="${p}" alt="Fotografija ${i + 1}" data-act="ph-photo" data-id="${r.id}" data-i="${i}" style="cursor:zoom-in"></div>`).join("")}</div>` : ""}`,
         footer: `<button class="btn btn-secondary" data-close>Zatvori</button>${!r.resolved && problems(r).length ? `<button class="btn btn-primary" data-act="ph-resolve" data-id="${r.id}">${icon("check")} Označi kao riješeno</button>` : ""}`,
       });
     });
@@ -96,12 +96,12 @@ export default {
 
 let flt = "sve";
 function renderAdmin(ctx) {
-  const all = store.col("primopredaje").sort((a, b) => b.stamp.localeCompare(a.stamp));
+  const all = store.col("primopredaje").sort((a, b) => (b.stamp || "").localeCompare(a.stamp || ""));
   const rows = all.filter((r) => flt === "sve" || (flt === "primjedbe" ? problems(r).length : !problems(r).length));
   return `<div class="page-head"><div><h1 class="page-title">Primopredaja vozila</h1><p class="page-description">Kontrolne liste koje vozači ispunjavaju prije vožnje i pri povratu vozila.</p></div></div>
   <div class="toolbar"><div class="chips">${[["sve", "Sve"], ["primjedbe", "S primjedbama"], ["uredno", "Uredno"]].map(([k, l]) => `<button class="chip ${flt === k ? "on" : ""}" data-act="ph-filter" data-v="${k}">${l}</button>`).join("")}</div></div>
   <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Vrijeme</th><th>Vozilo</th><th>Vozač</th><th>Vrsta</th><th class="numeric">Km</th><th>Gorivo</th><th>Rezultat</th><th>Foto</th></tr></thead><tbody>
-  ${rows.slice(0, 50).map((r) => `<tr class="clickable" data-act="ph-open" data-id="${r.id}"><td class="main">${fmtDT(r.stamp)}</td><td data-l="Vozilo"><span class="plate">${esc(ctx.vehicleLabel(r.vehicleId))}</span></td><td data-l="Vozač">${esc(ctx.userName(r.driverId))}</td><td data-l="Vrsta">${TYPES[r.type]}</td><td class="numeric" data-l="Km">${fmtKm(r.km)}</td><td data-l="Gorivo">${esc(r.fuel)}</td><td>${problems(r).length ? `<span class="badge ${r.resolved ? "info" : "expiring"}">${r.resolved ? "Riješeno" : `${problems(r).length} primjedb${problems(r).length === 1 ? "a" : "e"}`}</span>` : `<span class="badge active">Uredno</span>`}</td><td data-l="Foto">${r.photos.length ? `${icon("camera")} ${r.photos.length}` : `<span class="muted">—</span>`}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">Nema zapisa.</td></tr>`}</tbody></table></div></div>`;
+  ${rows.slice(0, 50).map((r) => `<tr class="clickable" data-act="ph-open" data-id="${r.id}"><td class="main">${fmtDT(r.stamp)}</td><td data-l="Vozilo"><span class="plate">${esc(ctx.vehicleLabel(r.vehicleId))}</span></td><td data-l="Vozač">${esc(ctx.userName(r.driverId))}</td><td data-l="Vrsta">${TYPES[r.type]}</td><td class="numeric" data-l="Km">${fmtKm(r.km)}</td><td data-l="Gorivo">${esc(r.fuel)}</td><td>${problems(r).length ? `<span class="badge ${r.resolved ? "info" : "expiring"}">${r.resolved ? "Riješeno" : `${problems(r).length} primjedb${problems(r).length === 1 ? "a" : "e"}`}</span>` : `<span class="badge active">Uredno</span>`}</td><td data-l="Foto">${(r.photos || []).length ? `${icon("camera")} ${(r.photos || []).length}` : `<span class="muted">—</span>`}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">Nema zapisa.</td></tr>`}</tbody></table></div></div>`;
 }
 
 function renderDriver(ctx) {
@@ -111,7 +111,7 @@ function renderDriver(ctx) {
   const opts = [...(mineV ? [mineV] : []), ...ctx.vehicles().filter((v) => !v.driverId && v.id !== mineV?.id)];
   const v0 = (resv && ctx.vehicle(resv.vehicleId)) || mineV || opts[0];
   if (!v0) return `<div class="card empty">Nema dostupnog vozila za primopredaju.</div>`;
-  const hist = store.col("primopredaje").filter((r) => r.driverId === store.user.id).sort((a, b) => b.stamp.localeCompare(a.stamp)).slice(0, 4);
+  const hist = store.col("primopredaje").filter((r) => r.driverId === store.user.id).sort((a, b) => (b.stamp || "").localeCompare(a.stamp || "")).slice(0, 4);
   return `<div class="page-head"><div><h1 class="page-title">Primopredaja vozila</h1><p class="page-description">Kratka kontrola prije vožnje. Označi svaku stavku i po potrebi fotografiraj.</p></div></div>
   <div class="card" style="margin-bottom:var(--card-gap)">
     <div class="chips" style="margin-bottom:14px">${Object.entries(TYPES).map(([k, l]) => `<button class="chip ${draft.type === k ? "on" : ""}" data-act="ph-type" data-v="${k}">${l}</button>`).join("")}</div>

@@ -345,5 +345,78 @@ a.plate:hover{color:var(--text-accent)}
 .driver-alert .grow{min-width:0}
 .driver-alert .t{overflow-wrap:normal;word-break:normal;hyphens:manual}
 .driver-alert > .badge{flex-shrink:0;white-space:nowrap}
+
+/* PER-142: prava voditelja – bez prava unosa/izmjene gumbi za to nestaju (baza svejedno odbija upis) */
+.ro-unos [data-act$="-new"],.ro-unos [data-act="km-admin-new"],.ro-unos [data-act="im-go"],.ro-unos [data-act="rz-book"],
+.ro-izmjena [data-act$="-edit"],.ro-izmjena [data-act$="-del"],.ro-izmjena [data-act$="-status"],.ro-izmjena [data-act$="-renew"],.ro-izmjena [data-act="v-move"],
+.ro-izmjena [data-act="km-fix"],.ro-izmjena [data-act="kz-pay"],.ro-izmjena [data-act="kz-confirm"],.ro-izmjena [data-act="ph-resolve"],.ro-izmjena [data-act="g-swap"],
+.ro-izmjena [data-act="g-measure"],.ro-izmjena [data-act="rz-cancel"],.ro-izmjena [data-act="rz-shift"],.ro-izmjena [data-act="n-close"],.ro-izmjena [data-act="st-save"],
+.ro-izmjena [data-act="ph-set"],.ro-izmjena [data-act="doc-del"]{display:none!important}
+.preview-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--warning-bg,rgba(251,191,36,.15));border-bottom:1px solid var(--warning,#f59e0b);font-size:14px}
+.preview-bar span{flex:1;min-width:200px}
+.pr-rules{margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px;color:var(--text-secondary,inherit)}
+.pr-table td,.pr-table th{vertical-align:middle}.pr-table input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent,#f59e0b)}
 .demo-pin{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:10px;border-top:1px solid var(--border, rgba(255,255,255,.1))}
 .demo-pin .input{text-align:center;font-size:22px;letter-spacing:.3em}
+.sync-chip.rej{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);cursor:pointer;margin-left:6px}
+/* FLT-002 (iz fix/flt-019): neuspjelo spremanje na uređaj – obrazac ostaje otvoren s upozorenjem */
+.form-error{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-weight:600;font-size:14px}
+
+/* ===== Novi izgled Pregleda flote (docs/flota-pregled.png @538b6f0; #116 komentar 7782369640) ===== */
+/* veći kontrast sitnog teksta */
+:root{--text-muted:#9FB0CB}
+.pregled-sub{display:block;font-size:13px;color:var(--text-secondary)}
+.pregled-head{margin-bottom:12px;align-items:center}
+.pregled-head .page-description{font-size:14px;color:var(--text-secondary)}
+.topbar .pregled-sub + .topbar-subtitle.mobile-only{display:none}
+@media (min-width:901px){ .pregled-head .page-description{display:none} }
+.pregled-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--card-gap)}
+.pregled-stats .stat-card{padding:16px}
+.pregled-stats .stat-card.pg-main .icon-tile{color:var(--primary);--accent:var(--primary)}
+.pregled-stats .stat-card.warning .icon-tile{--accent:var(--warning)}
+.pregled-stats .stat-card.danger .icon-tile{--accent:var(--danger)}
+.pregled-stats-rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--card-gap)}
+.pregled-stats-rest .stat-card{padding:12px 14px}
+.pregled-stats-rest .stat-number{font-size:22px}
+.pregled-cols{align-items:start}
+.pregled-rest{margin-top:var(--card-gap);align-items:start}
+.pregled-page .card-head h3{font-size:17px}
+.pregled-page .list-item .s,.pregled-page .data-table td{color:var(--text-secondary)}
+/* grafikon troškova s osi */
+.mchart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin-top:6px}
+.mchart-axis{display:flex;flex-direction:column;justify-content:space-between;height:190px;font-size:12px;color:var(--text-muted);text-align:right;padding-bottom:0}
+.mchart-cols{height:216px;padding-top:0;position:relative;border-left:1px solid var(--border-default);border-bottom:1px solid var(--border-default);padding-left:8px}
+.mchart-cols .col{justify-content:flex-end;height:190px;align-self:flex-start}
+.mchart-cols .col i{max-width:64px;background:linear-gradient(180deg,#FBBF24,#F59E0B);border-radius:6px 6px 0 0}
+.mchart-cols .col span{font-size:12px;color:var(--text-secondary)}
+@media (max-width:1280px){ .pregled-stats{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:1100px){ .grid-2.pregled-cols,.grid-2.pregled-rest{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:900px){
+  .pregled-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .pregled-stats .stat-card:last-child:nth-child(odd){grid-column:1 / -1}
+  .pregled-stats-rest{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pregled-sub{display:none}
+  .mchart-axis{height:160px}.mchart-cols{height:186px}.mchart-cols .col{height:160px}
+}
+/* svijetla tema (prebacivanje u zaglavlju; zadano tamna) */
+html[data-theme="svijetla"]{
+  --bg-app:#F4F6FA;--bg-window:#FFFFFF;--bg-input:#FFFFFF;--bg-elevated:#FFFFFF;
+  --card-bg-solid:#FFFFFF;--card-gradient:none;
+  --text-primary:#0F1B33;--text-secondary:#2B3A55;--text-muted:#4B5B78;--text-accent:#9A5B00;
+  --border-default:#D5DCE8;--border-subtle:#E4E9F1;--border-card:#D5DCE8;--table-border:#E1E6EF;
+  --sidebar-bg:#FFFFFF;--sidebar-active-text:#7A4700;--sidebar-active-bg:rgba(245,158,11,.18);
+  --primary:#D97706;--warning:#A16207;--danger:#C2263F;--success:#157F4F;--info:#1D4ED8;
+  --danger-bg:rgba(194,38,63,.08);--warning-bg:rgba(161,98,7,.10);
+  --shadow-card-hover:0 8px 24px rgba(15,27,51,.10);
+  color-scheme:light;
+}
+html[data-theme="svijetla"] body,html[data-theme="svijetla"] .app{background:var(--bg-app);color:var(--text-primary)}
+html[data-theme="svijetla"] .app::before,html[data-theme="svijetla"] .app::after{display:none}
+html[data-theme="svijetla"] .sidebar{background:#FFFFFF;border-right:1px solid var(--border-default)}
+html[data-theme="svijetla"] .topbar{background:#FFFFFF;border-bottom:1px solid var(--border-default)}
+html[data-theme="svijetla"] .bottom-nav{background:#FFFFFF;border-top:1px solid var(--border-default)}
+html[data-theme="svijetla"] .nav-item{color:#2B3A55}
+html[data-theme="svijetla"] .icon-button,html[data-theme="svijetla"] .btn-secondary{color:#1F2D47}
+html[data-theme="svijetla"] .plate{color:#0F1B33;background:#EEF2F8;border-color:#C9D3E3}
+html[data-theme="svijetla"] .modal,html[data-theme="svijetla"] .popup{background:#FFFFFF;color:var(--text-primary)}
+html[data-theme="svijetla"] input,html[data-theme="svijetla"] select,html[data-theme="svijetla"] textarea{color:#0F1B33;background:#FFFFFF}

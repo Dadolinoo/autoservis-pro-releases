@@ -9,7 +9,7 @@ let flt = "sve";
 /** Potrošnja između uzastopnih točenja (do punog spremnika): litre zadnjeg točenja / prijeđeni km. */
 export function fuelStats(vehicleId) {
   const fills = store.col("troskovi").filter((t) => t.vehicleId === vehicleId && t.cat === "gorivo" && t.liters > 0 && t.km > 0)
-    .sort((a, b) => a.km - b.km || a.date.localeCompare(b.date));
+    .sort((a, b) => a.km - b.km || (a.date || "").localeCompare(b.date || ""));
   const iv = [];
   for (let i = 1; i < fills.length; i++) {
     const dist = fills[i].km - fills[i - 1].km; if (dist < 50) continue;
