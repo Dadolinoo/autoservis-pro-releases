@@ -1,34 +1,33 @@
 {
   "v": 1,
-  "updated": "2026-12-09T11:11:55.946Z",
-  "version": 12,
+  "updated": "2026-12-20T15:35:35.439Z",
+  "version": 13,
   "currency": "EUR",
   "paketi": {
     "osnovni": {
-      "m": 8000,
-      "y": 96000
+      "m": 5000,
+      "y": 60000
     },
     "pro": {
-      "m": 8000,
-      "y": 96000
+      "m": 5000,
+      "y": 60000
     }
   },
   "dodaci": {
     "visekorisnika": {
       "m": 0,
       "y": 0
-    },
-    "mobilna": {
-      "m": 2000,
-      "y": 24000
     }
   },
   "akcija": null,
   "note": "PDV nije obračunat (čl. 90. st. 1. Zakona o PDV-u).",
-  "sig": "wEORwRcEnXI6Lcm7L96y9-YFJen_71RSvUiuB8RRAFsXPMoqbqHA7404hChqGINdFlUDzXtXCVEoYxffVJ2QDw",
-  "sig2": "KlDR0STL6WqUY2v4bm997KTXR-rtx8PvnlURbl-g-8jj9FnZjzrwBzksQZx3OGi1B-NWIVF8J5uHIqfVKTjwDw",
-  "sig3": "1IVmwnF-cZ9rSSqcoKYx1GBkVbxtvxgEDy0sguW9g5Ba8hdL4iuWzQ05Ul50cTIeLAj3K45mBEMyqVBxL0SQCg",
+  "sig": "B8CvNnfM2a1ZGE3tR342Rlz2IyMPXn7osHyPBRlHSzv2ycFoE2PU9uUHvN2CiroWr266bsqchXHAfSFlHW99DQ",
+  "sig3": "O_uWU0s577sklVjBpg91SjRrM4NI4bGNgd2SKnWEl-poJqMI5hUhSrtyXAzuAf94gsHKSHnE06BlME5IvrDYBg",
   "dodaciGratis": {
+    "mobilna": {
+      "m": 0,
+      "y": 0
+    },
     "izvjestaji_periodi": {
       "m": 0,
       "y": 0
