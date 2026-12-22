@@ -1,0 +1,2855 @@
+/* ============================================================
+   DH-LOGIX AURORA PREMIUM
+   DESIGN SYSTEM v1.0
+   Electron / HTML / CSS — Desktop Dark Theme
+
+   DIZAJNERSKI CILJ:
+   - Moderno i profesionalno poslovno sučelje
+   - Mekani tamnoplavi tonovi
+   - Suptilan Aurora efekt
+   - Staklaste kartice
+   - Moderne Lucide SVG ikone
+   - Čitljiva tipografija
+   - Diskretne animacije
+   - Bez bijelih ploha i agresivnih neonskih efekata
+
+   VAŽNO:
+   Ne mijenjati postojeću funkcionalnost aplikacije,
+   poslovnu logiku, baze podataka, sustav licenciranja
+   niti postojeće funkcionalne veze.
+   Primijeniti isključivo vizualni redizajn.
+   ============================================================ */
+
+
+/* ============================================================
+   01. GLOBALNE CSS VARIJABLE
+   ============================================================ */
+
+:root {
+
+    color-scheme: dark;
+
+    /* POZADINE */
+
+    --bg-app: #080F20;
+    --bg-window: #0B1426;
+    --bg-surface: #101B30;
+    --bg-elevated: #18253D;
+    --bg-input: #0D1729;
+    --bg-modal: #111D32;
+
+    /* AURORA GRADIJENT POZADINE */
+
+    --bg-gradient:
+        radial-gradient(
+            ellipse at 12% 0%,
+            rgba(37, 99, 235, 0.18) 0%,
+            transparent 42%
+        ),
+        radial-gradient(
+            ellipse at 95% 15%,
+            rgba(79, 70, 229, 0.12) 0%,
+            transparent 38%
+        ),
+        radial-gradient(
+            ellipse at 85% 100%,
+            rgba(59, 130, 246, 0.10) 0%,
+            transparent 40%
+        ),
+        linear-gradient(
+            145deg,
+            #080F20 0%,
+            #0D1830 55%,
+            #080F20 100%
+        );
+
+    /* LIJEVI NAVIGACIJSKI IZBORNIK */
+
+    --sidebar-bg: rgba(12, 21, 40, 0.96);
+    --sidebar-border: rgba(148, 163, 184, 0.10);
+    --sidebar-text: #A9B8CF;
+    --sidebar-icon: #8DA2C0;
+
+    --sidebar-hover-bg: rgba(59, 130, 246, 0.08);
+    --sidebar-hover-text: #F1F5F9;
+
+    --sidebar-active-bg: rgba(37, 99, 235, 0.20);
+    --sidebar-active-text: #E5EFFF;
+    --sidebar-active-icon: #60A5FA;
+    --sidebar-active-indicator: #3B82F6;
+
+    --sidebar-active-gradient:
+        linear-gradient(
+            90deg,
+            rgba(37, 99, 235, 0.22),
+            rgba(37, 99, 235, 0.07)
+        );
+
+    /* KARTICE */
+
+    --card-bg: rgba(20, 33, 59, 0.78);
+    --card-bg-solid: #14213B;
+    --card-hover-bg: rgba(27, 44, 73, 0.92);
+    --card-selected-bg: rgba(37, 99, 235, 0.14);
+    --card-disabled-bg: rgba(20, 30, 48, 0.55);
+
+    --card-gradient:
+        linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.035) 0%,
+            rgba(255, 255, 255, 0.008) 55%,
+            rgba(37, 99, 235, 0.025) 100%
+        );
+
+    --card-accent-opacity: 0.10;
+    --card-disabled-opacity: 0.60;
+
+    /* RUBOVI I RAZDJELNICI */
+
+    --border-default: rgba(148, 163, 184, 0.15);
+    --border-subtle: rgba(148, 163, 184, 0.08);
+    --border-card: rgba(96, 165, 250, 0.22);
+    --border-hover: rgba(96, 165, 250, 0.45);
+    --border-active: rgba(59, 130, 246, 0.65);
+    --border-focus: #60A5FA;
+    --divider: rgba(148, 163, 184, 0.16);
+    --border-width: 1px;
+
+    /* TEKST */
+
+    --text-primary: #F1F5F9;
+    --text-secondary: #B0BED4;
+    --text-muted: #8292AD;
+    --text-disabled: #586780;
+    --text-accent: #60A5FA;
+    --text-on-primary: #FFFFFF;
+
+    /* PRIMARNA BOJA */
+
+    --primary: #3B82F6;
+    --primary-hover: #60A5FA;
+    --primary-pressed: #2563EB;
+    --primary-soft: rgba(59, 130, 246, 0.12);
+    --primary-border: rgba(59, 130, 246, 0.35);
+
+    /* STATUS — USPJEH */
+
+    --success: #34D399;
+    --success-rgb: 52, 211, 153;
+    --success-bg: rgba(52, 211, 153, 0.10);
+    --success-border: rgba(52, 211, 153, 0.25);
+
+    /* STATUS — UPOZORENJE */
+
+    --warning: #FBBF24;
+    --warning-rgb: 251, 191, 36;
+    --warning-bg: rgba(251, 191, 36, 0.10);
+    --warning-border: rgba(251, 191, 36, 0.25);
+
+    /* STATUS — GREŠKA */
+
+    --danger: #FB7185;
+    --danger-rgb: 251, 113, 133;
+    --danger-bg: rgba(251, 113, 133, 0.10);
+    --danger-border: rgba(251, 113, 133, 0.25);
+
+    /* STATUS — INFORMACIJA */
+
+    --info: #60A5FA;
+    --info-rgb: 96, 165, 250;
+    --info-bg: rgba(96, 165, 250, 0.10);
+    --info-border: rgba(96, 165, 250, 0.25);
+
+    /* STATUS — TESTNA LICENCA */
+
+    --test: #A78BFA;
+    --test-rgb: 167, 139, 250;
+    --test-bg: rgba(167, 139, 250, 0.10);
+    --test-border: rgba(167, 139, 250, 0.25);
+
+    /* DH-LOGIX ADMIN */
+
+    --admin-color: #3B82F6;
+    --admin-rgb: 59, 130, 246;
+    --admin-icon-bg: rgba(59, 130, 246, 0.16);
+    --admin-icon-border: rgba(59, 130, 246, 0.30);
+
+    /* DH-LOGIX SERVIS */
+
+    --servis-color: #38BDF8;
+    --servis-rgb: 56, 189, 248;
+    --servis-icon-bg: rgba(56, 189, 248, 0.14);
+    --servis-icon-border: rgba(56, 189, 248, 0.28);
+
+    /* DH-LOGIX KNJIGOVODSTVO */
+
+    --knjigovodstvo-color: #A78BFA;
+    --knjigovodstvo-rgb: 167, 139, 250;
+    --knjigovodstvo-icon-bg: rgba(167, 139, 250, 0.14);
+    --knjigovodstvo-icon-border: rgba(167, 139, 250, 0.28);
+
+    /* DH-LOGIX RAČUNI */
+
+    --racuni-color: #34D399;
+    --racuni-rgb: 52, 211, 153;
+    --racuni-icon-bg: rgba(52, 211, 153, 0.14);
+    --racuni-icon-border: rgba(52, 211, 153, 0.28);
+
+    /* DH-LOGIX FLOTA */
+
+    --flota-color: #F59E0B;
+    --flota-rgb: 245, 158, 11;
+    --flota-icon-bg: rgba(245, 158, 11, 0.14);
+    --flota-icon-border: rgba(245, 158, 11, 0.28);
+
+    /* NEDOSTUPNI PROGRAMI */
+
+    --unavailable-color: #8292AD;
+    --unavailable-icon-bg: rgba(130, 146, 173, 0.12);
+
+    /* STAKLASTI EFEKT */
+
+    --glass-blur: 16px;
+    --glass-saturate: 120%;
+    --glass-opacity: 0.78;
+
+    --glass-filter:
+        blur(var(--glass-blur))
+        saturate(var(--glass-saturate));
+
+    --glass-inner-glow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.055),
+        inset 0 0 24px rgba(59, 130, 246, 0.025);
+
+    /* FONTOVI */
+
+    --font-family:
+        "Inter",
+        "Segoe UI Variable",
+        "Segoe UI",
+        -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+
+    --font-page-title: 26px;
+    --font-section-title: 18px;
+    --font-card-title: 15px;
+    --font-stat-number: 32px;
+    --font-program-number: 24px;
+    --font-body: 13px;
+    --font-secondary: 12px;
+    --font-caption: 11px;
+    --font-badge: 11px;
+    --font-button: 13px;
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    --line-height-tight: 1.2;
+    --line-height-heading: 1.35;
+    --line-height-body: 1.5;
+
+    --letter-spacing-title: -0.5px;
+    --letter-spacing-normal: 0;
+    --letter-spacing-caption: 0.2px;
+
+    --font-numeric: tabular-nums;
+
+    /* RAZMACI */
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 28px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+
+    --page-padding: 28px;
+    --card-padding: 20px;
+    --stat-padding: 18px;
+    --card-gap: 16px;
+    --section-gap: 28px;
+    --sidebar-padding: 12px;
+
+    /* ZAOBLJENOST */
+
+    --radius-window: 16px;
+    --radius-card: 14px;
+    --radius-stat: 12px;
+    --radius-button: 8px;
+    --radius-input: 8px;
+    --radius-icon: 11px;
+    --radius-sidebar-item: 8px;
+    --radius-modal: 16px;
+    --radius-tooltip: 6px;
+    --radius-badge: 999px;
+
+    /* DIMENZIJE */
+
+    --sidebar-width: 228px;
+    --sidebar-collapsed-width: 68px;
+    --topbar-height: 64px;
+
+    --stat-min-height: 108px;
+    --program-card-min-height: 190px;
+
+    --button-height: 36px;
+    --button-height-large: 42px;
+    --input-height: 38px;
+    --sidebar-item-height: 42px;
+    --table-row-height: 44px;
+
+    --icon-tile-size: 46px;
+    --stat-icon-tile-size: 48px;
+    --app-logo-size: 40px;
+
+    /* SJENE */
+
+    --shadow-card:
+        0 4px 16px rgba(0, 0, 0, 0.18),
+        0 1px 3px rgba(0, 0, 0, 0.12);
+
+    --shadow-card-hover:
+        0 8px 26px rgba(0, 0, 0, 0.28),
+        0 0 18px rgba(59, 130, 246, 0.10);
+
+    --shadow-highlight:
+        0 0 0 1px rgba(59, 130, 246, 0.28),
+        0 0 22px rgba(59, 130, 246, 0.14);
+
+    --shadow-modal:
+        0 24px 64px rgba(0, 0, 0, 0.45);
+
+    --shadow-focus:
+        0 0 0 3px rgba(59, 130, 246, 0.22);
+
+    /* ANIMACIJE */
+
+    --duration-fast: 120ms;
+    --duration-hover: 180ms;
+    --duration-normal: 220ms;
+    --duration-modal: 240ms;
+    --duration-page: 280ms;
+
+    --ease-default: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+    --hover-lift: -2px;
+    --modal-enter-scale: 0.985;
+    --page-enter-offset: 6px;
+
+    /* PRIMARNI GUMB */
+
+    --btn-primary-bg: #2563EB;
+    --btn-primary-hover: #1D4ED8;
+    --btn-primary-pressed: #1E40AF;
+    --btn-primary-text: #FFFFFF;
+    --btn-primary-border: rgba(96, 165, 250, 0.30);
+
+    --btn-primary-shadow:
+        0 3px 12px rgba(37, 99, 235, 0.22);
+
+    /* SEKUNDARNI GUMB */
+
+    --btn-secondary-bg: rgba(148, 163, 184, 0.07);
+    --btn-secondary-hover: rgba(148, 163, 184, 0.13);
+    --btn-secondary-text: #DCE5F3;
+    --btn-secondary-border: rgba(148, 163, 184, 0.20);
+
+    /* OPASNI GUMB */
+
+    --btn-danger-bg: rgba(244, 63, 94, 0.12);
+    --btn-danger-hover: rgba(244, 63, 94, 0.22);
+    --btn-danger-text: #FB7185;
+    --btn-danger-border: rgba(244, 63, 94, 0.30);
+
+    /* STATUSNE OZNAKE */
+
+    --badge-active-text: var(--success);
+    --badge-active-bg: var(--success-bg);
+    --badge-active-border: var(--success-border);
+
+    --badge-expiring-text: var(--warning);
+    --badge-expiring-bg: var(--warning-bg);
+    --badge-expiring-border: var(--warning-border);
+
+    --badge-expired-text: var(--danger);
+    --badge-expired-bg: var(--danger-bg);
+    --badge-expired-border: var(--danger-border);
+
+    --badge-test-text: var(--test);
+    --badge-test-bg: var(--test-bg);
+    --badge-test-border: var(--test-border);
+
+    --badge-soon-text: #94A3B8;
+    --badge-soon-bg: rgba(148, 163, 184, 0.10);
+    --badge-soon-border: rgba(148, 163, 184, 0.18);
+
+    --badge-padding: 4px 10px;
+    --badge-dot-size: 6px;
+
+    /* IKONE — LUCIDE */
+
+    --icon-size-xs: 12px;
+    --icon-size-sm: 16px;
+    --icon-size-md: 20px;
+    --icon-size-lg: 24px;
+    --icon-size-xl: 28px;
+    --icon-stroke-width: 1.75;
+
+    /* TABLICE */
+
+    --table-bg: rgba(16, 27, 48, 0.75);
+    --table-header-bg: rgba(148, 163, 184, 0.045);
+    --table-row-hover: rgba(59, 130, 246, 0.07);
+    --table-row-selected: rgba(59, 130, 246, 0.12);
+    --table-border: rgba(148, 163, 184, 0.10);
+
+    /* DIJALOŠKI PROZORI */
+
+    --modal-overlay: rgba(2, 6, 23, 0.72);
+    --modal-overlay-blur: 5px;
+
+    /* SCROLLBAR */
+
+    --scrollbar-width: 6px;
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: #2B3B55;
+    --scrollbar-thumb-hover: #405675;
+
+    /* OSTALO */
+
+    --selection-bg: rgba(59, 130, 246, 0.30);
+    --tooltip-bg: #1B2942;
+    --tooltip-text: #F1F5F9;
+}
+
+/* ============================================================
+   02. GLOBALNI RESET I OSNOVNI STILOVI
+   ============================================================ */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+
+    font-family: var(--font-family);
+    font-size: var(--font-body);
+    font-weight: var(--weight-regular);
+    line-height: var(--line-height-body);
+
+    color: var(--text-primary);
+    background: var(--bg-app);
+
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    color: inherit;
+}
+
+a {
+    color: var(--text-accent);
+    text-decoration: none;
+}
+
+::selection {
+    background: var(--selection-bg);
+    color: var(--text-primary);
+}
+
+:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 3px;
+}
+
+/* ============================================================
+   03. GLAVNA POZADINA I AURORA EFEKT
+   ============================================================ */
+
+.app {
+    position: relative;
+    min-height: 100vh;
+    isolation: isolate;
+    background: var(--bg-gradient);
+}
+
+.app::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    top: -220px;
+    right: -120px;
+
+    width: 850px;
+    height: 480px;
+
+    border-radius: 50%;
+
+    background: linear-gradient(
+        135deg,
+        transparent 30%,
+        rgba(37, 99, 235, 0.10),
+        rgba(79, 70, 229, 0.13),
+        transparent 85%
+    );
+
+    transform: rotate(-24deg);
+    pointer-events: none;
+}
+
+.app::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    bottom: -240px;
+    left: -180px;
+
+    width: 850px;
+    height: 420px;
+
+    border-radius: 50%;
+
+    background: radial-gradient(
+        ellipse at center,
+        rgba(37, 99, 235, 0.13),
+        transparent 70%
+    );
+
+    transform: rotate(-20deg);
+    pointer-events: none;
+}
+
+/* ============================================================
+   04. GLAVNI RASPORED APLIKACIJE
+   ============================================================ */
+
+.app-shell {
+    display: grid;
+
+    grid-template-columns:
+        var(--sidebar-width)
+        minmax(0, 1fr);
+
+    min-height: 100vh;
+}
+
+.app-shell.sidebar-collapsed {
+    grid-template-columns:
+        var(--sidebar-collapsed-width)
+        minmax(0, 1fr);
+}
+
+.main-content {
+    position: relative;
+    min-width: 0;
+}
+
+.dashboard {
+    container-type: inline-size;
+    padding: var(--page-padding);
+}
+
+.dashboard-section {
+    margin-top: var(--section-gap);
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+}
+
+.section-description {
+    font-size: var(--font-secondary);
+    color: var(--text-muted);
+}
+
+/* ============================================================
+   05. TIPOGRAFIJA
+   ============================================================ */
+
+h1,
+h2,
+h3,
+h4,
+p {
+    margin: 0;
+}
+
+h1,
+.page-title {
+    font-size: var(--font-page-title);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--letter-spacing-title);
+    line-height: var(--line-height-heading);
+    color: var(--text-primary);
+}
+
+h2,
+.section-title {
+    font-size: var(--font-section-title);
+    font-weight: var(--weight-semibold);
+    line-height: var(--line-height-heading);
+    color: var(--text-primary);
+}
+
+h3,
+.card-title {
+    font-size: var(--font-card-title);
+    font-weight: var(--weight-semibold);
+    line-height: var(--line-height-heading);
+    color: var(--text-primary);
+}
+
+.page-description {
+    margin-top: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+}
+
+.card-description {
+    font-size: var(--font-secondary);
+    color: var(--text-secondary);
+}
+
+.text-primary {
+    color: var(--text-primary);
+}
+
+.text-secondary {
+    color: var(--text-secondary);
+}
+
+.text-muted {
+    color: var(--text-muted);
+}
+
+.text-success {
+    color: var(--success);
+}
+
+.text-warning {
+    color: var(--warning);
+}
+
+.text-danger {
+    color: var(--danger);
+}
+
+.text-info {
+    color: var(--info);
+}
+
+.text-test {
+    color: var(--test);
+}
+
+.caption {
+    font-size: var(--font-caption);
+    color: var(--text-muted);
+}
+
+.numeric {
+    font-variant-numeric: var(--font-numeric);
+}
+
+/* ============================================================
+   06. LIJEVI NAVIGACIJSKI IZBORNIK
+   ============================================================ */
+
+.sidebar {
+    position: sticky;
+    top: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    height: 100vh;
+    min-width: 0;
+
+    padding: var(--sidebar-padding);
+
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--sidebar-border);
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    min-height: 64px;
+    margin-bottom: 20px;
+    padding: 8px;
+}
+
+.sidebar-brand-logo,
+.app-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    width: var(--app-logo-size);
+    height: var(--app-logo-size);
+
+    color: #FFFFFF;
+
+    background: linear-gradient(
+        145deg,
+        #3B82F6,
+        #1D4ED8
+    );
+
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    border-radius: var(--radius-icon);
+
+    box-shadow:
+        0 4px 14px rgba(37, 99, 235, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.sidebar-brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.sidebar-brand-subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.nav-item {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    width: 100%;
+    min-height: var(--sidebar-item-height);
+
+    padding: 10px 12px;
+
+    color: var(--sidebar-text);
+    background: transparent;
+
+    border: 1px solid transparent;
+    border-radius: var(--radius-sidebar-item);
+
+    font-size: var(--font-body);
+    font-weight: var(--weight-medium);
+    text-align: left;
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background var(--duration-hover) var(--ease-default),
+        color var(--duration-hover) var(--ease-default),
+        border-color var(--duration-hover) var(--ease-default);
+}
+
+.nav-item svg {
+    width: var(--icon-size-md);
+    height: var(--icon-size-md);
+    color: var(--sidebar-icon);
+    flex-shrink: 0;
+}
+
+.nav-item:hover {
+    background: var(--sidebar-hover-bg);
+    color: var(--sidebar-hover-text);
+}
+
+.nav-item.active,
+.nav-item[aria-current="page"] {
+    background: var(--sidebar-active-gradient);
+    color: var(--sidebar-active-text);
+    border-color: rgba(59, 130, 246, 0.12);
+}
+
+.nav-item.active svg,
+.nav-item[aria-current="page"] svg {
+    color: var(--sidebar-active-icon);
+}
+
+.nav-item.active::before,
+.nav-item[aria-current="page"]::before {
+    content: "";
+
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+
+    width: 3px;
+
+    background: var(--sidebar-active-indicator);
+    border-radius: 999px;
+
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.30);
+}
+
+.nav-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    margin-left: auto;
+    min-width: 19px;
+    height: 19px;
+
+    padding: 0 5px;
+
+    font-size: 10px;
+    font-weight: 600;
+
+    color: var(--warning);
+    background: var(--warning-bg);
+
+    border-radius: 999px;
+}
+
+.sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+}
+
+.sidebar-info {
+    padding: 12px;
+
+    background: rgba(20, 33, 59, 0.55);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+}
+
+.sidebar-info-title {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.sidebar-info-description {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.sidebar-collapsed .nav-label,
+.sidebar-collapsed .sidebar-brand-text,
+.sidebar-collapsed .sidebar-footer,
+.sidebar-collapsed .nav-count {
+    display: none;
+}
+
+.sidebar-collapsed .nav-item,
+.sidebar-collapsed .sidebar-brand {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+/* ============================================================
+   07. GORNJA TRAKA APLIKACIJE
+   ============================================================ */
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: var(--space-4);
+
+    height: var(--topbar-height);
+    padding: 0 var(--page-padding);
+
+    background: rgba(11, 20, 38, 0.45);
+    border-bottom: 1px solid var(--border-subtle);
+
+    backdrop-filter: blur(12px);
+}
+
+.topbar-left,
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.topbar-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.topbar-subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.icon-button {
+    position: relative;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 36px;
+    height: 36px;
+
+    color: var(--text-secondary);
+    background: rgba(148, 163, 184, 0.04);
+
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+
+    cursor: pointer;
+
+    transition:
+        background var(--duration-fast) var(--ease-default),
+        color var(--duration-fast) var(--ease-default),
+        border-color var(--duration-fast) var(--ease-default);
+}
+
+.icon-button:hover {
+    color: var(--text-primary);
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+}
+
+.notification-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+
+    width: 7px;
+    height: 7px;
+
+    background: var(--primary);
+    border: 1px solid var(--bg-window);
+    border-radius: 50%;
+}
+
+/* ============================================================
+   08. OSNOVNE STAKLASTE KARTICE
+   ============================================================ */
+
+.card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+
+    min-width: 0;
+    padding: var(--card-padding);
+
+    background-color: var(--card-bg);
+    background-image: var(--card-gradient);
+
+    border: var(--border-width) solid var(--border-card);
+    border-radius: var(--radius-card);
+
+    backdrop-filter: var(--glass-filter);
+    -webkit-backdrop-filter: var(--glass-filter);
+
+    box-shadow:
+        var(--shadow-card),
+        var(--glass-inner-glow);
+}
+
+.card.interactive {
+    cursor: pointer;
+
+    transition:
+        transform var(--duration-hover) var(--ease-default),
+        background-color var(--duration-hover) var(--ease-default),
+        border-color var(--duration-hover) var(--ease-default),
+        box-shadow var(--duration-hover) var(--ease-default);
+}
+
+.card.interactive:not(.is-disabled):hover {
+    transform: translateY(var(--hover-lift));
+
+    background-color: var(--card-hover-bg);
+    border-color: var(--border-hover);
+
+    box-shadow:
+        var(--shadow-card-hover),
+        var(--glass-inner-glow);
+}
+
+.card.interactive:not(.is-disabled):active {
+    transform: translateY(0);
+}
+
+.card.selected {
+    background-color: var(--card-selected-bg);
+    border-color: var(--border-active);
+    box-shadow: var(--shadow-highlight);
+}
+
+.card.is-disabled {
+    opacity: var(--card-disabled-opacity);
+    cursor: default;
+    transform: none;
+
+    background-color: var(--card-disabled-bg);
+    border-color: var(--border-default);
+
+    backdrop-filter: none;
+    box-shadow: var(--shadow-card);
+}
+
+.card-divider {
+    width: 100%;
+    height: 1px;
+
+    margin: var(--space-4) 0;
+
+    border: 0;
+    background: var(--divider);
+}
+
+/* ============================================================
+   09. IKONE I OBOJENE POZADINE IKONA
+   ============================================================ */
+
+.icon-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    width: var(--icon-tile-size);
+    height: var(--icon-tile-size);
+
+    color: var(--accent, var(--primary));
+
+    background:
+        linear-gradient(
+            145deg,
+            rgba(255, 255, 255, 0.04),
+            transparent
+        ),
+        var(--accent-bg, var(--primary-soft));
+
+    border: 1px solid
+        var(--accent-border, var(--primary-border));
+
+    border-radius: var(--radius-icon);
+
+    box-shadow: var(--glass-inner-glow);
+}
+
+.icon-tile svg {
+    width: var(--icon-size-lg);
+    height: var(--icon-size-lg);
+    stroke-width: var(--icon-stroke-width);
+}
+
+svg.lucide,
+.lucide {
+    flex-shrink: 0;
+    stroke-width: var(--icon-stroke-width);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon-xs {
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
+}
+
+.icon-sm {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+}
+
+.icon-md {
+    width: var(--icon-size-md);
+    height: var(--icon-size-md);
+}
+
+.icon-lg {
+    width: var(--icon-size-lg);
+    height: var(--icon-size-lg);
+}
+
+.icon-xl {
+    width: var(--icon-size-xl);
+    height: var(--icon-size-xl);
+}
+
+/* ============================================================
+   10. STATISTIČKE KARTICE
+   ============================================================ */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--card-gap);
+}
+
+.stat-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    min-height: var(--stat-min-height);
+    padding: var(--stat-padding);
+
+    border-radius: var(--radius-stat);
+}
+
+.stat-card::before {
+    content: "";
+
+    position: absolute;
+    z-index: -1;
+
+    right: -15%;
+    bottom: -70%;
+
+    width: 85%;
+    height: 125%;
+
+    border-radius: 50%;
+
+    background: radial-gradient(
+        ellipse at center,
+        rgba(var(--accent-rgb, 96, 165, 250), 0.20),
+        rgba(var(--accent-rgb, 96, 165, 250), 0.04) 55%,
+        transparent 75%
+    );
+
+    transform: rotate(-18deg);
+    pointer-events: none;
+}
+
+/* Diskretan obojeni Aurora val */
+
+.stat-card::after {
+    content: "";
+
+    position: absolute;
+    z-index: -1;
+
+    right: -25%;
+    bottom: -100%;
+
+    width: 100%;
+    height: 170%;
+
+    border-radius: 48%;
+
+    background: linear-gradient(
+        145deg,
+        transparent 20%,
+        rgba(var(--accent-rgb, 96, 165, 250), 0.06),
+        rgba(var(--accent-rgb, 96, 165, 250), 0.14)
+    );
+
+    transform: rotate(-22deg);
+    pointer-events: none;
+}
+
+.stat-card .icon-tile {
+    width: var(--stat-icon-tile-size);
+    height: var(--stat-icon-tile-size);
+}
+
+.stat-card .icon-tile svg {
+    width: var(--icon-size-xl);
+    height: var(--icon-size-xl);
+}
+
+.stat-content {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.stat-label {
+    color: var(--text-secondary);
+    font-size: var(--font-secondary);
+    font-weight: var(--weight-medium);
+}
+
+.stat-number {
+    font-size: var(--font-stat-number);
+    font-weight: var(--weight-bold);
+    font-variant-numeric: var(--font-numeric);
+    line-height: var(--line-height-tight);
+    color: var(--accent, var(--text-primary));
+}
+
+.stat-card.users {
+    --accent: var(--info);
+    --accent-rgb: var(--info-rgb);
+    --accent-bg: var(--info-bg);
+    --accent-border: var(--info-border);
+}
+
+.stat-card.expiring {
+    --accent: var(--warning);
+    --accent-rgb: var(--warning-rgb);
+    --accent-bg: var(--warning-bg);
+    --accent-border: var(--warning-border);
+}
+
+.stat-card.overdue {
+    --accent: var(--danger);
+    --accent-rgb: var(--danger-rgb);
+    --accent-bg: var(--danger-bg);
+    --accent-border: var(--danger-border);
+}
+
+.stat-card.test {
+    --accent: var(--test);
+    --accent-rgb: var(--test-rgb);
+    --accent-bg: var(--test-bg);
+    --accent-border: var(--test-border);
+}
+
+/* ============================================================
+   11. KARTICE DH-LOGIX PROGRAMA
+   ============================================================ */
+
+.programs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--card-gap);
+}
+
+.program-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+
+    min-height: var(--program-card-min-height);
+}
+
+.program-card.admin {
+    --accent: var(--admin-color);
+    --accent-rgb: var(--admin-rgb);
+    --accent-bg: var(--admin-icon-bg);
+    --accent-border: var(--admin-icon-border);
+}
+
+.program-card.servis {
+    --accent: var(--servis-color);
+    --accent-rgb: var(--servis-rgb);
+    --accent-bg: var(--servis-icon-bg);
+    --accent-border: var(--servis-icon-border);
+}
+
+.program-card.knjigovodstvo {
+    --accent: var(--knjigovodstvo-color);
+    --accent-rgb: var(--knjigovodstvo-rgb);
+    --accent-bg: var(--knjigovodstvo-icon-bg);
+    --accent-border: var(--knjigovodstvo-icon-border);
+}
+
+.program-card.racuni {
+    --accent: var(--racuni-color);
+    --accent-rgb: var(--racuni-rgb);
+    --accent-bg: var(--racuni-icon-bg);
+    --accent-border: var(--racuni-icon-border);
+}
+
+.program-card.flota {
+    --accent: var(--flota-color);
+    --accent-rgb: var(--flota-rgb);
+    --accent-bg: var(--flota-icon-bg);
+    --accent-border: var(--flota-icon-border);
+}
+
+.program-card.is-disabled {
+    --accent: var(--unavailable-color);
+    --accent-bg: var(--unavailable-icon-bg);
+    --accent-border: var(--border-default);
+}
+
+.program-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.program-heading {
+    flex: 1;
+    min-width: 0;
+}
+
+.program-title {
+    font-size: var(--font-card-title);
+    font-weight: var(--weight-semibold);
+    color: var(--text-primary);
+}
+
+.program-description {
+    margin-top: 3px;
+    font-size: var(--font-secondary);
+    color: var(--text-secondary);
+}
+
+.program-arrow {
+    align-self: flex-start;
+    margin-left: auto;
+
+    color: var(--text-muted);
+
+    transition:
+        color var(--duration-hover) var(--ease-default),
+        transform var(--duration-hover) var(--ease-default);
+}
+
+.program-card.interactive:not(.is-disabled):hover .program-arrow {
+    color: var(--accent);
+    transform: translate(2px, -2px);
+}
+
+.program-card.is-disabled .program-arrow {
+    visibility: hidden;
+}
+
+.program-count {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    color: var(--text-secondary);
+}
+
+.program-count strong {
+    font-size: var(--font-program-number);
+    font-weight: var(--weight-bold);
+    font-variant-numeric: var(--font-numeric);
+    line-height: var(--line-height-tight);
+    color: var(--text-primary);
+}
+
+.program-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    margin-top: auto;
+    padding-top: 12px;
+
+    border-top: 1px solid var(--divider);
+
+    font-size: var(--font-secondary);
+}
+
+.program-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.program-status::before {
+    content: "";
+
+    width: 7px;
+    height: 7px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background: currentColor;
+}
+
+/* ============================================================
+   12. GUMBI
+   ============================================================ */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-height: var(--button-height);
+    padding: 8px 16px;
+
+    font-family: inherit;
+    font-size: var(--font-button);
+    font-weight: var(--weight-medium);
+    line-height: 1.3;
+
+    border: 1px solid transparent;
+    border-radius: var(--radius-button);
+
+    cursor: pointer;
+
+    transition:
+        background-color var(--duration-fast) var(--ease-default),
+        border-color var(--duration-fast) var(--ease-default),
+        box-shadow var(--duration-fast) var(--ease-default),
+        transform var(--duration-fast) var(--ease-default);
+}
+
+.btn svg {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+}
+
+.btn-primary {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border-color: var(--btn-primary-border);
+    box-shadow: var(--btn-primary-shadow);
+}
+
+.btn-primary:not(:disabled):hover {
+    background: var(--btn-primary-hover);
+}
+
+.btn-primary:not(:disabled):active {
+    background: var(--btn-primary-pressed);
+}
+
+.btn-secondary {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-text);
+    border-color: var(--btn-secondary-border);
+}
+
+.btn-secondary:not(:disabled):hover {
+    background: var(--btn-secondary-hover);
+}
+
+.btn-danger {
+    background: var(--btn-danger-bg);
+    color: var(--btn-danger-text);
+    border-color: var(--btn-danger-border);
+}
+
+.btn-danger:not(:disabled):hover {
+    background: var(--btn-danger-hover);
+}
+
+.btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+}
+
+.btn-ghost:not(:disabled):hover {
+    background: var(--primary-soft);
+    color: var(--text-primary);
+}
+
+.btn-large {
+    min-height: var(--button-height-large);
+    padding-inline: 20px;
+}
+
+.btn-small {
+    min-height: 28px;
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.btn:focus-visible,
+.card.interactive:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+    box-shadow: var(--shadow-focus);
+}
+
+/* ============================================================
+   13. STATUSNE OZNAKE
+   ============================================================ */
+
+.badge {
+    --badge-text: var(--text-secondary);
+    --badge-bg: var(--badge-soon-bg);
+    --badge-border: var(--badge-soon-border);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    width: fit-content;
+    padding: var(--badge-padding);
+
+    font-size: var(--font-badge);
+    font-weight: var(--weight-medium);
+    line-height: 1.4;
+
+    white-space: nowrap;
+
+    color: var(--badge-text);
+    background: var(--badge-bg);
+
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-badge);
+}
+
+.badge::before {
+    content: "";
+
+    width: var(--badge-dot-size);
+    height: var(--badge-dot-size);
+
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.badge.active,
+.badge.success {
+    --badge-text: var(--badge-active-text);
+    --badge-bg: var(--badge-active-bg);
+    --badge-border: var(--badge-active-border);
+}
+
+.badge.expiring,
+.badge.warning {
+    --badge-text: var(--badge-expiring-text);
+    --badge-bg: var(--badge-expiring-bg);
+    --badge-border: var(--badge-expiring-border);
+}
+
+.badge.expired,
+.badge.overdue,
+.badge.danger {
+    --badge-text: var(--badge-expired-text);
+    --badge-bg: var(--badge-expired-bg);
+    --badge-border: var(--badge-expired-border);
+}
+
+.badge.test {
+    --badge-text: var(--badge-test-text);
+    --badge-bg: var(--badge-test-bg);
+    --badge-border: var(--badge-test-border);
+}
+
+.badge.soon {
+    --badge-text: var(--badge-soon-text);
+    --badge-bg: var(--badge-soon-bg);
+    --badge-border: var(--badge-soon-border);
+}
+
+.badge.info {
+    --badge-text: var(--info);
+    --badge-bg: var(--info-bg);
+    --badge-border: var(--info-border);
+}
+
+/* ============================================================
+   14. POLJA ZA UNOS I OBRASCI
+   ============================================================ */
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 16px;
+}
+
+.form-label {
+    font-size: var(--font-secondary);
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
+}
+
+.input,
+.select,
+.textarea {
+    width: 100%;
+    min-height: var(--input-height);
+
+    padding: 9px 12px;
+
+    font-size: var(--font-body);
+
+    color: var(--text-primary);
+    background: var(--bg-input);
+
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-input);
+
+    outline: none;
+
+    transition:
+        border-color var(--duration-fast) var(--ease-default),
+        box-shadow var(--duration-fast) var(--ease-default);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+    color: var(--text-muted);
+}
+
+.input:hover,
+.select:hover,
+.textarea:hover {
+    border-color: var(--border-hover);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+    border-color: var(--border-focus);
+    box-shadow: var(--shadow-focus);
+}
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.input.invalid,
+.select.invalid,
+.textarea.invalid {
+    border-color: var(--danger);
+}
+
+.textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.select option {
+    color: var(--text-primary);
+    background: var(--bg-surface);
+}
+
+.form-help {
+    font-size: var(--font-caption);
+    color: var(--text-muted);
+}
+
+.form-error {
+    font-size: var(--font-caption);
+    color: var(--danger);
+}
+
+/* ============================================================
+   15. PRETRAŽIVANJE
+   ============================================================ */
+
+.search-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.search-field > svg {
+    position: absolute;
+    left: 12px;
+
+    width: 17px;
+    height: 17px;
+
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.search-field .input {
+    padding-left: 38px;
+}
+
+.keyboard-shortcut {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 2px 6px;
+
+    color: var(--text-muted);
+    background: var(--bg-elevated);
+
+    border: 1px solid var(--border-default);
+    border-radius: 5px;
+
+    font-size: 10px;
+}
+
+/* ============================================================
+   16. CHECKBOX, RADIO I SWITCH
+   ============================================================ */
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.switch {
+    appearance: none;
+
+    position: relative;
+    display: inline-block;
+
+    width: 38px;
+    height: 22px;
+
+    margin: 0;
+
+    background: #29364C;
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+
+    cursor: pointer;
+
+    transition:
+        background var(--duration-hover) var(--ease-default);
+}
+
+.switch::after {
+    content: "";
+
+    position: absolute;
+    top: 3px;
+    left: 3px;
+
+    width: 14px;
+    height: 14px;
+
+    background: #B0BED4;
+    border-radius: 50%;
+
+    transition:
+        transform var(--duration-hover) var(--ease-default),
+        background var(--duration-hover) var(--ease-default);
+}
+
+.switch:checked {
+    background: var(--btn-primary-bg);
+    border-color: var(--primary-border);
+}
+
+.switch:checked::after {
+    transform: translateX(16px);
+    background: #F1F5F9;
+}
+
+.switch:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* ============================================================
+   17. TABLICE
+   ============================================================ */
+
+.table-container {
+    overflow: auto;
+
+    background: var(--table-bg);
+
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-card);
+}
+
+.data-table {
+    width: 100%;
+
+    border-collapse: collapse;
+
+    font-size: var(--font-body);
+    text-align: left;
+}
+
+.data-table thead {
+    color: var(--text-secondary);
+    background: var(--table-header-bg);
+}
+
+.data-table th {
+    padding: 13px 16px;
+
+    font-size: var(--font-secondary);
+    font-weight: var(--weight-semibold);
+
+    border-bottom: 1px solid var(--table-border);
+
+    white-space: nowrap;
+}
+
+.data-table td {
+    height: var(--table-row-height);
+    padding: 10px 16px;
+
+    color: var(--text-primary);
+
+    border-bottom: 1px solid var(--table-border);
+}
+
+.data-table tbody tr {
+    transition:
+        background-color var(--duration-fast) var(--ease-default);
+}
+
+.data-table tbody tr:hover {
+    background: var(--table-row-hover);
+}
+
+.data-table tbody tr.selected {
+    background: var(--table-row-selected);
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.data-table .numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.table-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+
+    gap: 12px;
+    padding: 16px;
+
+    border-bottom: 1px solid var(--table-border);
+}
+
+.table-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.table-empty {
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+/* ============================================================
+   18. PAGINACIJA
+   ============================================================ */
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+
+    padding: 14px 16px;
+
+    border-top: 1px solid var(--table-border);
+}
+
+.pagination-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 30px;
+    height: 30px;
+
+    padding: 4px 8px;
+
+    color: var(--text-secondary);
+    background: transparent;
+
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+
+    cursor: pointer;
+}
+
+.pagination-button:hover {
+    color: var(--text-primary);
+    background: var(--primary-soft);
+}
+
+.pagination-button.active {
+    color: var(--text-accent);
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+}
+
+.pagination-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ============================================================
+   19. DIJALOŠKI I MODALNI PROZORI
+   ============================================================ */
+
+.modal-overlay {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 24px;
+
+    background: var(--modal-overlay);
+    backdrop-filter: blur(var(--modal-overlay-blur));
+}
+
+.modal {
+    width: min(100%, 560px);
+    max-height: 90vh;
+
+    overflow: auto;
+
+    color: var(--text-primary);
+
+    background:
+        var(--card-gradient),
+        var(--bg-modal);
+
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-modal);
+
+    box-shadow: var(--shadow-modal);
+
+    animation:
+        aurora-modal-enter
+        var(--duration-modal)
+        var(--ease-enter)
+        both;
+}
+
+.modal.large {
+    width: min(100%, 900px);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    padding: 20px 24px;
+
+    border-bottom: 1px solid var(--divider);
+}
+
+.modal-title {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.modal-body {
+    padding: 24px;
+}
+
+.modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    padding: 16px 24px;
+
+    border-top: 1px solid var(--divider);
+}
+
+dialog {
+    color: var(--text-primary);
+    background: var(--bg-modal);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-modal);
+    box-shadow: var(--shadow-modal);
+}
+
+dialog::backdrop {
+    background: var(--modal-overlay);
+    backdrop-filter: blur(var(--modal-overlay-blur));
+}
+
+/* ============================================================
+   20. PADAJUĆI IZBORNICI
+   ============================================================ */
+
+.dropdown-menu,
+.context-menu {
+    position: absolute;
+    z-index: 100;
+
+    min-width: 180px;
+    padding: 6px;
+
+    background: var(--bg-elevated);
+
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+
+    box-shadow: var(--shadow-modal);
+
+    animation:
+        aurora-page-enter
+        var(--duration-fast)
+        var(--ease-enter)
+        both;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    width: 100%;
+    padding: 9px 10px;
+
+    color: var(--text-secondary);
+    background: transparent;
+
+    border: 0;
+    border-radius: 6px;
+
+    font-size: var(--font-body);
+    text-align: left;
+
+    cursor: pointer;
+}
+
+.dropdown-item:hover {
+    color: var(--text-primary);
+    background: var(--primary-soft);
+}
+
+.dropdown-item.danger {
+    color: var(--danger);
+}
+
+.dropdown-item.danger:hover {
+    background: var(--danger-bg);
+}
+
+.dropdown-divider {
+    height: 1px;
+    margin: 5px;
+    background: var(--divider);
+}
+
+/* ============================================================
+   21. OBAVIJESTI I TOAST PORUKE
+   ============================================================ */
+
+.toast-container {
+    position: fixed;
+    z-index: 2000;
+
+    right: 24px;
+    bottom: 24px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: min(360px, calc(100vw - 48px));
+}
+
+.toast {
+    --toast-color: var(--info);
+    --toast-bg: var(--info-bg);
+
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    padding: 16px;
+
+    color: var(--text-primary);
+
+    background:
+        linear-gradient(
+            90deg,
+            var(--toast-bg),
+            transparent 80%
+        ),
+        var(--bg-elevated);
+
+    border: 1px solid var(--border-default);
+    border-left: 3px solid var(--toast-color);
+    border-radius: 10px;
+
+    box-shadow: var(--shadow-card-hover);
+
+    animation:
+        aurora-page-enter
+        var(--duration-normal)
+        var(--ease-enter)
+        both;
+}
+
+.toast.success {
+    --toast-color: var(--success);
+    --toast-bg: var(--success-bg);
+}
+
+.toast.warning {
+    --toast-color: var(--warning);
+    --toast-bg: var(--warning-bg);
+}
+
+.toast.error {
+    --toast-color: var(--danger);
+    --toast-bg: var(--danger-bg);
+}
+
+.toast-title {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.toast-message {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* ============================================================
+   22. TOOLTIP
+   ============================================================ */
+
+.tooltip {
+    position: absolute;
+    z-index: 3000;
+
+    padding: 6px 10px;
+
+    color: var(--tooltip-text);
+    background: var(--tooltip-bg);
+
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-tooltip);
+
+    box-shadow: var(--shadow-card);
+
+    font-size: var(--font-caption);
+
+    pointer-events: none;
+}
+
+/* ============================================================
+   23. TABS / KARTICE STRANICA
+   ============================================================ */
+
+.tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    border-bottom: 1px solid var(--divider);
+}
+
+.tab {
+    position: relative;
+
+    padding: 12px 16px;
+
+    color: var(--text-muted);
+    background: transparent;
+
+    border: 0;
+
+    font-size: var(--font-body);
+    font-weight: 500;
+
+    cursor: pointer;
+}
+
+.tab:hover {
+    color: var(--text-primary);
+}
+
+.tab.active,
+.tab[aria-selected="true"] {
+    color: var(--text-accent);
+}
+
+.tab.active::after,
+.tab[aria-selected="true"]::after {
+    content: "";
+
+    position: absolute;
+    right: 10px;
+    bottom: -1px;
+    left: 10px;
+
+    height: 2px;
+
+    background: var(--primary);
+    border-radius: 999px;
+}
+
+/* ============================================================
+   24. PROGRESS BAR
+   ============================================================ */
+
+.progress {
+    width: 100%;
+    height: 6px;
+
+    overflow: hidden;
+
+    background: rgba(148, 163, 184, 0.12);
+
+    border-radius: 999px;
+}
+
+.progress-fill {
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        #2563EB,
+        #60A5FA
+    );
+
+    border-radius: inherit;
+
+    transition:
+        width var(--duration-page) var(--ease-default);
+}
+
+.progress-fill.success {
+    background: var(--success);
+}
+
+.progress-fill.warning {
+    background: var(--warning);
+}
+
+.progress-fill.danger {
+    background: var(--danger);
+}
+
+/* ============================================================
+   25. STATUSNA TRAKA
+   ============================================================ */
+
+.statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    min-height: 30px;
+    padding: 5px 16px;
+
+    color: var(--text-muted);
+    background: var(--bg-window);
+
+    border-top: 1px solid var(--border-subtle);
+
+    font-size: var(--font-caption);
+}
+
+.statusbar-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+
+    flex-shrink: 0;
+
+    background: currentColor;
+    border-radius: 50%;
+}
+
+/* ============================================================
+   26. SCROLLBAR
+   ============================================================ */
+
+::-webkit-scrollbar {
+    width: var(--scrollbar-width);
+    height: var(--scrollbar-width);
+}
+
+::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+/* ============================================================
+   27. ANIMACIJE
+   ============================================================ */
+
+@keyframes aurora-page-enter {
+
+    from {
+        opacity: 0;
+        transform: translateY(var(--page-enter-offset));
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes aurora-modal-enter {
+
+    from {
+        opacity: 0;
+        transform: scale(var(--modal-enter-scale));
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes aurora-fade-in {
+
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes aurora-spin {
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.page-enter {
+    animation:
+        aurora-page-enter
+        var(--duration-page)
+        var(--ease-enter)
+        both;
+}
+
+.modal-enter {
+    animation:
+        aurora-modal-enter
+        var(--duration-modal)
+        var(--ease-enter)
+        both;
+}
+
+.fade-in {
+    animation:
+        aurora-fade-in
+        var(--duration-normal)
+        var(--ease-default)
+        both;
+}
+
+.spinner {
+    width: 20px;
+    height: 20px;
+
+    border: 2px solid rgba(96, 165, 250, 0.15);
+    border-top-color: var(--primary);
+
+    border-radius: 50%;
+
+    animation: aurora-spin 800ms linear infinite;
+}
+
+/* ============================================================
+   28. POMOĆNE KLASE
+   ============================================================ */
+
+.flex {
+    display: flex;
+}
+
+.flex-column {
+    display: flex;
+    flex-direction: column;
+}
+
+.align-center {
+    align-items: center;
+}
+
+.justify-center {
+    justify-content: center;
+}
+
+.justify-between {
+    justify-content: space-between;
+}
+
+.flex-wrap {
+    flex-wrap: wrap;
+}
+
+.flex-1 {
+    flex: 1;
+}
+
+.gap-4 {
+    gap: 4px;
+}
+
+.gap-8 {
+    gap: 8px;
+}
+
+.gap-12 {
+    gap: 12px;
+}
+
+.gap-16 {
+    gap: 16px;
+}
+
+.gap-24 {
+    gap: 24px;
+}
+
+.mt-8 {
+    margin-top: 8px;
+}
+
+.mt-16 {
+    margin-top: 16px;
+}
+
+.mt-24 {
+    margin-top: 24px;
+}
+
+.mb-8 {
+    margin-bottom: 8px;
+}
+
+.mb-16 {
+    margin-bottom: 16px;
+}
+
+.mb-24 {
+    margin-bottom: 24px;
+}
+
+.w-full {
+    width: 100%;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.truncate {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.hidden,
+[hidden] {
+    display: none !important;
+}
+
+/* ============================================================
+   29. PRILAGODBA REZOLUCIJAMA
+   ============================================================ */
+
+/* Široki desktop zasloni */
+
+@media (min-width: 1600px) {
+
+    :root {
+        --sidebar-width: 240px;
+        --page-padding: 32px;
+        --card-padding: 24px;
+        --card-gap: 20px;
+        --program-card-min-height: 200px;
+    }
+}
+
+/* Standardni desktop */
+
+@media (max-width: 1366px) {
+
+    :root {
+        --sidebar-width: 210px;
+        --page-padding: 24px;
+        --card-padding: 18px;
+        --stat-padding: 16px;
+        --card-gap: 14px;
+    }
+}
+
+/* Uži prozor */
+
+@media (max-width: 1100px) {
+
+    :root {
+        --sidebar-width: 200px;
+        --page-padding: 20px;
+        --card-padding: 16px;
+        --stat-padding: 14px;
+        --card-gap: 12px;
+    }
+}
+
+/* Prilagodba širini sadržaja */
+
+@container (max-width: 1000px) {
+
+    .stats-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 580px) {
+
+    .stats-grid,
+    .programs-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .section-header {
+        flex-wrap: wrap;
+    }
+}
+
+/* Vrlo uski prozor */
+
+@media (max-width: 760px) {
+
+    :root {
+        --sidebar-width: 68px;
+        --page-padding: 16px;
+    }
+
+    .sidebar .nav-label,
+    .sidebar .sidebar-brand-text,
+    .sidebar .sidebar-footer,
+    .sidebar .nav-count {
+        display: none;
+    }
+
+    .sidebar .nav-item,
+    .sidebar .sidebar-brand {
+        justify-content: center;
+        padding-inline: 0;
+    }
+}
+
+/* Niski desktop prozori */
+
+@media (max-height: 800px) {
+
+    :root {
+        --section-gap: 20px;
+        --stat-min-height: 92px;
+        --program-card-min-height: 164px;
+        --topbar-height: 56px;
+    }
+}
+
+/* ============================================================
+   30. PRISTUPAČNOST I PERFORMANSE
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Rezervni izgled ako blur nije podržan */
+
+@supports not (backdrop-filter: blur(1px)) {
+
+    .card {
+        background-color: var(--card-bg-solid);
+    }
+}
+
+/* Opcionalni način rada za slabija računala */
+
+.app.performance-mode .card,
+.app.performance-mode .topbar,
+.app.performance-mode .modal-overlay {
+
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.app.performance-mode .card {
+    background-color: var(--card-bg-solid);
+}
+
+.app.performance-mode .app-shell,
+.app.performance-mode .card,
+.app.performance-mode .btn {
+    transition: none;
+}
+
+/* ============================================================
+   31. ELECTRON — OPCIONALNA VLASTITA TITLE BAR TRAKA
+
+   Koristiti samo ako aplikacija već ima vlastitu
+   naslovnu traku i povezane Electron funkcije.
+   ============================================================ */
+
+.window-titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    height: 32px;
+
+    color: var(--text-secondary);
+    background: var(--bg-window);
+
+    border-bottom: 1px solid var(--border-subtle);
+
+    user-select: none;
+    -webkit-app-region: drag;
+}
+
+.window-title {
+    padding-left: 12px;
+    font-size: 11px;
+}
+
+.window-controls {
+    display: flex;
+    align-items: stretch;
+    height: 100%;
+
+    -webkit-app-region: no-drag;
+}
+
+.window-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 46px;
+
+    color: var(--text-secondary);
+    background: transparent;
+
+    border: 0;
+
+    cursor: pointer;
+}
+
+.window-control:hover {
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-primary);
+}
+
+.window-control.close:hover {
+    background: #BE123C;
+    color: #FFFFFF;
+}
+
+.window-titlebar button,
+.window-titlebar input,
+.window-titlebar a {
+    -webkit-app-region: no-drag;
+}
+
+
+/* ============================================================
+   32. UPUTE ZA IMPLEMENTACIJU
+
+   FONT:
+   Inter — lokalno uključiti u Electron aplikaciju.
+   Rezervni font: Segoe UI Variable / Segoe UI.
+
+   IKONE:
+   Lucide Icons — https://lucide.dev/
+   Koristiti lokalne SVG ikone.
+   Debljina linije: 1.75 px.
+
+   PREPORUČENE IKONE:
+
+   Nadzorna ploča     : layout-dashboard
+   Plaćanja           : credit-card
+   Verzije programa   : layers
+   Cijene licenci     : badge-euro
+   Postavke           : settings
+   Sigurnost          : shield-check
+   Korisnici          : users
+   Istek licence      : clock
+   Kašnjenje          : circle-alert
+   Testna licenca     : flask-conical
+   Obavijesti         : bell
+   Profil             : circle-user
+   DH-Logix Admin     : shield-check
+   DH-Logix Servis    : wrench
+   Knjigovodstvo      : book-open
+   DH-Logix Računi    : receipt
+   DH-Logix Flota     : truck
+   Osvježi            : refresh-cw
+   Licenca            : key-round
+   Otvori program     : arrow-up-right
+   Pretraži           : search
+   Dodaj              : plus
+   Uredi              : pencil
+   Obriši             : trash-2
+   Spremi             : save
+   Zatvori            : x
+   Potvrdi            : check
+
+   OBAVEZNA DIZAJNERSKA PRAVILA:
+
+   1. Zadržati sve postojeće funkcionalnosti aplikacije.
+
+   2. Ne mijenjati poslovnu logiku, bazu podataka,
+      licenciranje niti sigurnosne funkcije.
+
+   3. Sve boje i dimenzije učitavati iz CSS varijabli.
+
+   4. Ne koristiti bijele pozadine.
+
+   5. Gradijenti trebaju biti diskretni i statični.
+
+   6. Staklasti efekt koristiti prvenstveno na
+      karticama nadzorne ploče i dijaloškim prozorima.
+
+   7. Ne koristiti backdrop-filter na svakom retku
+      tablice zbog mogućih problema s performansama.
+
+   8. Ne koristiti jake neonske efekte.
+
+   9. Aktivne kartice programa trebaju biti klikabilne
+      cijelom površinom i dostupne tipkovnicom.
+
+   10. Nedostupni programi ne smiju imati hover efekt.
+
+   11. Kašnjenje plaćanja označiti crvenom bojom.
+
+   12. Nadolazeći istek licence označiti žutom bojom.
+
+   13. Aktivne licence označiti zelenom bojom.
+
+   14. Testne licence označiti ljubičastom bojom.
+
+   15. Na širokim monitorima prikazivati četiri
+       statističke kartice u jednom redu.
+
+   16. Kartice programa prikazivati u dvije kolone.
+
+   17. Na užim prozorima automatski prilagoditi raspored.
+
+   18. Zadržati originalni lijevi navigacijski izbornik.
+
+   19. Novi vizualni stil primijeniti na sve stranice,
+       forme, tablice, postavke i dijaloške prozore.
+
+   20. Testirati na rezolucijama:
+       1366 x 768
+       1920 x 1080
+       2560 x 1440
+       3840 x 2160
+
+   21. Testirati Windows DPI skaliranje:
+       100%, 125%, 150%, 175% i 200%.
+
+   22. Provjeriti kontrast i čitljivost svih elemenata.
+
+   23. Za opoziv licence i druge nepovratne radnje
+       zadržati postojeće sigurnosne potvrde.
+
+   24. Ne dodavati lažne podatke niti mijenjati
+       stvarne vrijednosti statističkih pokazatelja.
+
+   25. Sve sadašnje i buduće DH-Logix aplikacije
+       trebaju koristiti zajednički Aurora Premium
+       dizajnerski sustav.
+
+
+   KONAČNI VIZUALNI IDENTITET:
+
+   DH-Logix Aurora Premium v1.0
+
+   Moderan.
+   Elegantan.
+   Profesionalan.
+   Pregledan.
+   Dosljedan.
+
+   ============================================================
+   KRAJ CSS TEME
+   ============================================================ */
