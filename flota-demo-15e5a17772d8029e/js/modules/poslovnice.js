@@ -1,5 +1,5 @@
 /* Poslovnice i centralno skladište: pregled voznog parka po lokaciji, kartica poslovnice, premještaji vozila. */
-import { esc, icon, fmtDate, fmtKm, fmtNum, fmtEur, daysUntil, plateHtml, fmtMeterShort, matchHr, searchFieldHtml } from "../util.js";
+import { esc, icon, fmtDate, fmtKm, fmtNum, fmtEur, daysUntil, plateHtml, fmtMeterShort, matchHr, searchFieldHtml, pluralHr } from "../util.js";
 import { store } from "../store.js";
 import { formModal, confirmBox, toast } from "../ui.js";
 import { typeIcon } from "./vozila.js";
@@ -20,7 +20,7 @@ export default {
     { route: "poslovnice", title: "Poslovnice", icon: "building-2", roles: ["admin"], nav: true, navOrder: 5, render: renderList },
     { route: "poslovnica", title: "Poslovnica", icon: "building-2", roles: ["admin"], render: renderDetail },
   ],
-  stats: (ctx) => ctx.branches().length ? [{ order: 12, label: "Poslovnice", value: ctx.branches().length, sub: store.raw("vozila").filter((v) => !v.branchId).length ? store.raw("vozila").filter((v) => !v.branchId).length + " vozila bez poslovnice" : "sva vozila su raspoređena", icon: "building-2", href: "poslovnice" }] : [],
+  stats: (ctx) => { const unb = store.raw("vozila").filter((v) => !v.branchId).length; return ctx.branches().length ? [{ order: 12, label: "Poslovnice", value: ctx.branches().length, sub: unb ? `${unb} ${pluralHr(unb, "vozilo", "vozila", "vozila")} bez poslovnice` : "sva vozila su raspoređena", icon: "building-2", href: "poslovnice" }] : []; },
   init(ctx) {
     ctx.on("br-open", (el) => ctx.nav("poslovnica/" + encodeURIComponent(el.dataset.id)));
     ctx.on("br-search", (el) => { q = el.value; ctx.rerender(); });

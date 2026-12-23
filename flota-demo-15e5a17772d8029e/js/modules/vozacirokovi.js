@@ -1,5 +1,5 @@
 /* Rokovi vozača: vozačka dozvola, liječnički pregled, tahografska kartica — upozorenja kao za vozila. */
-import { esc, icon, fmtDate, fmtNum, daysUntil, relDays, iso, addDays, fromISO, todayISO, plateHtml , matchHr, searchFieldHtml } from "../util.js";
+import { esc, icon, fmtDate, fmtNum, daysUntil, relDays, iso, addDays, fromISO, todayISO, plateHtml, matchHr, searchFieldHtml, pluralHr } from "../util.js";
 import { statusChip } from "../ui-components.js";
 import { store } from "../store.js";
 import { formModal, toast } from "../ui.js";
@@ -125,7 +125,7 @@ function renderAdmin(ctx, focusId = "") {
   <div class="page-head">
     <div>
       <h1 class="page-title">Vozači</h1>
-      <p class="page-description">${cAll} vozača · ${cNoVeh} bez dodijeljenog vozila · osobni rokovi, kazne i PIN</p>
+      <p class="page-description">${cAll} ${pluralHr(cAll, "vozač", "vozača", "vozača")} · ${cNoVeh} bez dodijeljenog vozila · osobni rokovi, kazne i PIN</p>
     </div>
     <div class="row" style="gap:8px">
       <a class="btn btn-secondary btn-small" href="#/kazne">Kazne</a>

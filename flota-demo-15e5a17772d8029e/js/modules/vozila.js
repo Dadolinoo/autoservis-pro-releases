@@ -2,7 +2,7 @@
 import {
   esc, icon, fmtNum, fmtKm, fmtDate, fmtEur, daysUntil, relDays, todayISO,
   plateHtml, isMachineType, fmtMeter, fmtMeterShort, ownershipLabel,
-  matchHr, searchFieldHtml,
+  matchHr, searchFieldHtml, pluralHr,
 } from "../util.js";
 import { statusChip, openSidePanel } from "../ui-components.js";
 import { store, KM_PENDING_MSG } from "../store.js";
@@ -255,8 +255,8 @@ function renderList(ctx) {
 
 function ringInfo(days) {
   if (days < 0) return { short: "Ist.", cls: "bad", pct: 100, sub: `isteklo (${relDays(days)})` };
-  if (days <= 14) return { short: days + " d", cls: "bad", pct: 94, sub: `ističe za ${days} dana` };
-  if (days <= 45) return { short: days + " d", cls: "warn", pct: 86, sub: `ističe za ${days} dana` };
+  if (days <= 14) return { short: days + " d", cls: "bad", pct: 94, sub: `ističe za ${days} ${pluralHr(days, "dan", "dana", "dana")}` };
+  if (days <= 45) return { short: days + " d", cls: "warn", pct: 86, sub: `ističe za ${days} ${pluralHr(days, "dan", "dana", "dana")}` };
   const mo = Math.max(1, Math.round(days / 30));
   return { short: mo + " mj", cls: "ok", pct: Math.max(18, Math.min(68, Math.round((1 - Math.min(days, 365) / 365) * 100))), sub: `za ${mo} mj` };
 }

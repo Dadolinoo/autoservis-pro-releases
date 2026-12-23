@@ -1,7 +1,7 @@
 /* Pregled flote (Korak 5: Pregled po ulogama — Uprava, Odjel, Voditelj u spojeno.html stilu) + Mobilna početna vozača. */
 import {
   esc, icon, todayISO, daysUntil, relDays, fmtDate, fmtEur, fmtNum,
-  plateHtml, isMachineType, fmtDateLongHr, ownershipLabel, fmtMeter, fmtMeterShort,
+  plateHtml, isMachineType, fmtDateLongHr, ownershipLabel, fmtMeter, fmtMeterShort, pluralHr
 } from "../util.js";
 import { statusChip } from "../ui-components.js";
 import { store } from "../store.js";
@@ -441,7 +441,7 @@ export function renderAdminOverview(ctx) {
     urgentItems.push({
       prio: isReg ? 0 : 1,
       tone: "danger",
-      kicker: `ISTEKLO PRIJE ${Math.abs(d.days)} DANA`,
+      kicker: `ISTEKLO PRIJE ${Math.abs(d.days)} ${pluralHr(Math.abs(d.days), "DAN", "DANA", "DANA")}`,
       title: `${d.label} · ${d.v.plate}`,
       sub: `${d.v.make || ""} ${d.v.model || ""} · ${fmtDate(d.date)}`,
       href: d.href,
@@ -537,7 +537,7 @@ export function renderAdminOverview(ctx) {
       <article class="card f2-card f2-donut-card">
         <div class="f2-card-h">
           <span class="f2-card-title">Stanje flote</span>
-          <span class="f2-card-pill">${vs.length} vozila</span>
+          <span class="f2-card-pill">${vs.length} ${pluralHr(vs.length, "vozilo", "vozila", "vozila")}</span>
         </div>
         <div class="f2-donut-body">
           ${renderDonutSvg(counts, vs.length)}
@@ -563,7 +563,7 @@ export function renderAdminOverview(ctx) {
           ${f2MapMode === "tablica" ? branchTableHtml : mapHtml}
         </div>
         <div class="f2-card-foot">
-          <span><b>${vs.length}</b> vozila · ${scopedBranches.length} poslovnica${unVs.length ? " · " + unVs.length + " nerasp." : ""}</span>
+          <span><b>${vs.length}</b> ${pluralHr(vs.length, "vozilo", "vozila", "vozila")} · ${scopedBranches.length} ${pluralHr(scopedBranches.length, "poslovnica", "poslovnice", "poslovnica")}${unVs.length ? " · " + unVs.length + " nerasp." : ""}</span>
           <a href="#/poslovnice">Poslovnice →</a>
         </div>
       </article>

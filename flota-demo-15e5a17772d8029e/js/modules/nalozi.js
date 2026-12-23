@@ -1,5 +1,5 @@
 /* Putni nalozi i evidencija vožnji: vozač otvara i zatvara vožnju, ured vidi pregled, izvoz CSV i ispis. */
-import { esc, icon, fmtDT, fmtKm, fmtNum, fmtDate, iso, addDays, fromISO, todayISO, nowStamp, downloadCSV, dayDiff, plateHtml , matchHr, searchFieldHtml } from "../util.js";
+import { esc, icon, fmtDT, fmtHM, fmtKm, fmtNum, fmtDate, iso, addDays, fromISO, todayISO, nowStamp, downloadCSV, dayDiff, plateHtml, matchHr, searchFieldHtml, pluralHr } from "../util.js";
 import { store } from "../store.js";
 import { PURPOSE_SUGGESTIONS, purposeLabel, prepareOrderWrite } from "../normalizacija.js";
 import { formModal, toast, popup } from "../ui.js";
@@ -51,6 +51,37 @@ const nextNo = (vehicleId) => nextOrderNo(store.col("nalozi"), {
   driverId: store.user?.id || "",
 });
 const km = (n) => (n.endKm != null ? n.endKm - n.startKm : null);
+
+/** Kompaktni prikaz dugog broja naloga u tablici (npr. PN-2026-ZG2227HI-V29D19-0001 -> PN-2026-…-0001); puni broj ostaje u title, CSV-u, ispisu i pretrazi. */
+export function formatOrderNo(no) {
+  const full = String(no ?? "").trim();
+  if (!full) return { short: "—", full: "", isShortened: false };
+  const parts = full.split("-").filter(Boolean);
+  if (full.length > 16 && parts.length >= 4) {
+    return { short: `${parts[0]}-${parts[1]}-…-${parts[parts.length - 1]}`, full, isShortened: true };
+  }
+  if (full.length > 18) {
+    return { short: `${full.slice(0, 8)}…${full.slice(-4)}`, full, isShortened: true };
+  }
+  return { short: full, full, isShortened: false };
+}
+
+/** Spojeni prikaz polaska i dolaska za jedan stupac tablice (datum gore, vrijeme od–do dolje; za višednevne vožnje oba datuma). */
+export function fmtTripTimeCell(startAt, endAt) {
+  if (!startAt) return { top: "—", sub: "", title: "—" };
+  const sDay = String(startAt).slice(0, 10);
+  const sHm = fmtHM(startAt);
+  const fullTitle = `${fmtDT(startAt)} – ${endAt ? fmtDT(endAt) : "u tijeku"}`;
+  if (!endAt) {
+    return { top: fmtDate(sDay), sub: `${sHm} – u tijeku`, title: fullTitle };
+  }
+  const eDay = String(endAt).slice(0, 10);
+  const eHm = fmtHM(endAt);
+  if (sDay === eDay) {
+    return { top: fmtDate(sDay), sub: `${sHm} – ${eHm}`, title: fullTitle };
+  }
+  return { top: `${fmtDate(sDay)} ${sHm}`, sub: `→ ${fmtDate(eDay)} ${eHm}`, title: fullTitle };
+}
 const sortNew = (a, b) => (b.startAt || "").localeCompare(a.startAt || "");
 
 export const tripFor = (data, vehicleId, stamp) =>
@@ -140,7 +171,7 @@ export default {
       const rows = filtered(ctx);
       downloadCSV(`putni-nalozi-${todayISO()}.csv`, [["Br. naloga", "Vozilo", "Vozač", "Relacija", "Svrha", "Polazak", "Dolazak", "Početni km", "Završni km", "Prijeđeno km", "Status"],
         ...rows.map((n) => [n.no, ctx.vehicleLabel(n.vehicleId), ctx.userName(n.driverId), n.route, purposeLabel(n.purpose), fmtDT(n.startAt), fmtDT(n.endAt), n.startKm, n.endKm ?? "", km(n) ?? "", n.status === "otvoren" ? "U tijeku" : "Zatvoren"])]);
-      toast(`Izvezeno ${rows.length} naloga (CSV)`);
+      toast(`Izvezeno ${rows.length} ${pluralHr(rows.length, "nalog", "naloga", "naloga")} (CSV)`);
     });
     ctx.on("n-new", () => {
       const v0 = ctx.vehicles()[0];
@@ -218,19 +249,39 @@ function filtered(ctx) {
 function renderAdmin(ctx, focusId = "") {
   const rows = filtered(ctx);
   const all = store.col("nalozi");
+  const openCount = all.filter((n) => n.status === "otvoren").length;
   const lim = iso(addDays(new Date(), -30));
   const closed30 = all.filter((n) => n.status === "zatvoren" && (n.startAt || "").slice(0, 10) >= lim);
   const sumKm = closed30.reduce((s, n) => s + km(n), 0);
+  const visibleRows = (() => {
+    const sl = rows.slice(0, 80);
+    if (focusId && !sl.some((x) => x.id === focusId)) {
+      const h = all.find((x) => x.id === focusId);
+      if (h) sl.unshift(h);
+    }
+    return sl;
+  })();
   return `<div class="page-head"><div><h1 class="page-title">Putni nalozi</h1><p class="page-description">Evidencija vožnji: tko je vozio koje vozilo, kamo i koliko km.</p></div>
     <div class="row wrap no-print"><button class="btn btn-secondary" data-act="n-csv">${icon("download")} Izvoz CSV</button><button class="btn btn-secondary" data-act="n-print">${icon("printer")} Ispis</button><button class="btn btn-primary" data-act="n-new">${icon("plus")} Novi nalog</button></div></div>
   <div class="stats-grid" style="margin-bottom:var(--card-gap)">
-    <div class="card stat-card"><span class="icon-tile">${icon("route", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Vožnje u tijeku</span><span class="stat-number">${all.filter((n) => n.status === "otvoren").length}</span><span class="stat-sub">otvoreni nalozi</span></div></div>
-    <div class="card stat-card"><span class="icon-tile">${icon("gauge", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Prijeđeno (30 dana)</span><span class="stat-number">${fmtNum(sumKm)} km</span><span class="stat-sub">${closed30.length} zatvorenih naloga</span></div></div>
+    <div class="card stat-card"><span class="icon-tile">${icon("route", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Vožnje u tijeku</span><span class="stat-number">${openCount}</span><span class="stat-sub">${pluralHr(openCount, "otvoreni nalog", "otvorena naloga", "otvorenih naloga")}</span></div></div>
+    <div class="card stat-card"><span class="icon-tile">${icon("gauge", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Prijeđeno (30 dana)</span><span class="stat-number">${fmtNum(sumKm)} km</span><span class="stat-sub">${closed30.length} ${pluralHr(closed30.length, "zatvoreni nalog", "zatvorena naloga", "zatvorenih naloga")}</span></div></div>
     <div class="card stat-card"><span class="icon-tile">${icon("calendar-days", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Prosjek po vožnji</span><span class="stat-number">${closed30.length ? fmtNum(sumKm / closed30.length) : 0} km</span><span class="stat-sub">zadnjih 30 dana</span></div></div></div>
   <div class="toolbar no-print">${searchFieldHtml({ input: "n-search", clear: "n-search-clr", value: flt.q, placeholder: "Pretraži broj naloga, vozilo, vozača, relaciju ili svrhu…", aria: "Pretraga putnih naloga" })}
     <div class="chips">${[["sve", "Svi"], ["otvoren", "U tijeku"], ["zatvoren", "Zatvoreni"]].map(([k, l]) => `<button class="chip ${flt.st === k ? "on" : ""}" data-act="n-filter" data-v="${k}">${l}</button>`).join("")}</div></div>
-  <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Br. naloga</th><th>Vozilo</th><th>Vozač</th><th>Relacija</th><th>Svrha</th><th>Polazak</th><th>Dolazak</th><th class="numeric">Km početni</th><th class="numeric">Km završni</th><th class="numeric">Prijeđeno</th><th>Status</th></tr></thead><tbody>
-  ${(() => { const sl = rows.slice(0, 80); if (focusId && !sl.some((x) => x.id === focusId)) { const h = all.find((x) => x.id === focusId); if (h) sl.unshift(h); } return sl; })().map((n) => `<tr data-focus-id="${esc(n.id)}"${n.id === focusId ? ' class="row-selected f2-focus-hit"' : ""}><td class="main">${esc(n.no)}</td><td data-l="Vozilo"><a class="plate" href="#/vozilo/${n.vehicleId}">${esc(ctx.vehicleLabel(n.vehicleId))}</a></td><td data-l="Vozač">${esc(ctx.userName(n.driverId))}</td><td data-l="Relacija">${esc(n.route)}</td><td data-l="Svrha">${esc(purposeLabel(n.purpose))}</td><td data-l="Polazak">${fmtDT(n.startAt)}</td><td data-l="Dolazak">${fmtDT(n.endAt)}</td><td class="numeric" data-l="Km početni">${fmtNum(n.startKm)}</td><td class="numeric" data-l="Km završni">${n.endKm != null ? fmtNum(n.endKm) : "—"}</td><td class="numeric" data-l="Prijeđeno">${n.endKm != null ? fmtKm(km(n)) : "—"}</td><td>${n.status === "otvoren" ? `<span class="badge expiring">U tijeku</span>` : `<span class="badge active">Zatvoren</span>`}</td></tr>`).join("") || `<tr><td colspan="11" class="empty">Nema naloga za zadani filtar.</td></tr>`}</tbody></table></div></div>
+  <div class="card card-flush pn-table-card"><div class="table-scroll pn-table-scroll"><table class="data-table cards-m pn-table"><thead><tr><th class="pn-col-no">Br. naloga</th><th class="pn-col-veh">Vozilo</th><th class="pn-col-drv">Vozač</th><th class="pn-col-route">Relacija</th><th class="pn-col-purpose">Svrha</th><th class="pn-col-time">Vrijeme</th><th class="numeric pn-col-km">Km (od–do)</th><th class="numeric pn-col-dist">Prijeđeno</th><th class="pn-col-status">Status</th></tr></thead><tbody>
+  ${visibleRows.map((n) => {
+    const noFmt = formatOrderNo(n.no);
+    const drv = ctx.userName(n.driverId);
+    const route = n.route || "—";
+    const purp = purposeLabel(n.purpose) || "—";
+    const tm = fmtTripTimeCell(n.startAt, n.endAt);
+    const kmTitle = `Početni: ${fmtNum(n.startKm)} km · Završni: ${n.endKm != null ? fmtNum(n.endKm) + " km" : "u tijeku"}`;
+    const noCell = noFmt.isShortened
+      ? `<span class="pn-no-screen" title="${esc(noFmt.full)}">${esc(noFmt.short)}</span><span class="pn-no-print">${esc(noFmt.full)}</span>`
+      : `<span title="${esc(noFmt.full)}">${esc(noFmt.full)}</span>`;
+    return `<tr data-focus-id="${esc(n.id)}"${n.id === focusId ? ' class="row-selected f2-focus-hit"' : ""}><td class="main pn-col-no">${noCell}</td><td class="pn-col-veh" data-l="Vozilo"><a class="plate" href="#/vozilo/${n.vehicleId}">${esc(ctx.vehicleLabel(n.vehicleId))}</a></td><td class="pn-col-drv" data-l="Vozač"><span class="pn-trunc" title="${esc(drv)}">${esc(drv)}</span></td><td class="pn-col-route" data-l="Relacija"><span class="pn-route" title="${esc(route)}">${esc(route)}</span></td><td class="pn-col-purpose" data-l="Svrha"><span class="pn-purpose" title="${esc(purp)}">${esc(purp)}</span></td><td class="pn-col-time" data-l="Vrijeme"><div class="pn-stack" title="${esc(tm.title)}"><span class="pn-top">${esc(tm.top)}</span>${tm.sub ? `<span class="pn-sub">${esc(tm.sub)}</span>` : ""}</div></td><td class="numeric pn-col-km" data-l="Km (od–do)"><div class="pn-stack pn-km-stack" title="${esc(kmTitle)}"><span class="pn-top">${fmtNum(n.startKm)}</span><span class="pn-sub">${n.endKm != null ? "→ " + fmtNum(n.endKm) : "→ —"}</span></div></td><td class="numeric pn-col-dist" data-l="Prijeđeno">${n.endKm != null ? fmtKm(km(n)) : "—"}</td><td class="pn-col-status" data-l="Status">${n.status === "otvoren" ? `<span class="badge expiring">U tijeku</span>` : `<span class="badge active">Zatvoren</span>`}</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty">Nema naloga za zadani filtar.</td></tr>`}</tbody></table></div></div>
   <p class="muted print-only" style="margin-top:12px">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</p>`;
 }
 

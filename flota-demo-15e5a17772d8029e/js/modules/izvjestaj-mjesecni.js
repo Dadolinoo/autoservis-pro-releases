@@ -1,6 +1,6 @@
 /* DEMO 17.12.2026: „Mjesečni izvještaj troškova” – mjesec i poslovnica, zbroj po kategoriji, po vozilu i po poslovnici,
    trošak po km; izvoz u Excel (.xlsx, lokalni SheetJS) i PDF (ispis preglednika). Samo čitanje postojećih podataka. */
-import { esc, icon, fmtNum, fmtEur, fmtKm, fmtDate, todayISO } from "../util.js";
+import { esc, icon, fmtNum, fmtEur, fmtKm, fmtDate, todayISO, pluralHr } from "../util.js";
 import { store } from "../store.js";
 import { toast } from "../ui.js";
 import { monthlyReport, costItems, monthsWithData, defaultMonth, monthLabel, CATS, r2, r1, prevMonth } from "../izvjestaji-calc.js";
@@ -68,7 +68,7 @@ function render(ctx) {
     <label class="gi-note" for="mi-branch">Poslovnica</label>${branchSelectHtml(ctx, "mi-branch", b).replace("<select ", '<select id="mi-branch" ')}
     <span style="flex:1"></span><button class="btn btn-secondary" data-act="mi-xlsx">${icon("download")} Excel (.xlsx)</button><button class="btn btn-primary" data-act="mi-pdf">${icon("printer")} PDF / ispis</button></div>
   <div class="gi-cards">
-    <div class="card"><div class="muted">Ukupni troškovi · ${esc(monthLabel(m))}</div><div class="stat-number" id="mi-total">${eur(rep.total)}</div><div class="gi-note">${esc(branchName)} · ${rep.vehiclesWithCost} vozila s troškom</div></div>
+    <div class="card"><div class="muted">Ukupni troškovi · ${esc(monthLabel(m))}</div><div class="stat-number" id="mi-total">${eur(rep.total)}</div><div class="gi-note">${esc(branchName)} · ${rep.vehiclesWithCost} ${pluralHr(rep.vehiclesWithCost, "vozilo", "vozila", "vozila")} s troškom</div></div>
     <div class="card"><div class="muted">Prijeđeno</div><div class="stat-number">${rep.km > 0 ? fmtKm(Math.round(rep.km)) : "—"}</div><div class="gi-note">iz stanja km i putnih naloga</div></div>
     <div class="card"><div class="muted">Trošak po km</div><div class="stat-number">${perkm(rep.perKm)}</div><div class="gi-note">ukupni troškovi / prijeđeni km</div></div>
     <div class="card"><div class="muted">Gorivo</div><div class="stat-number">${fmtNum(rep.liters, 1)} <small>l</small></div><div class="gi-note">${eur(rep.totals.gorivo || 0)}</div></div>

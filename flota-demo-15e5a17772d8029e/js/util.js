@@ -19,11 +19,22 @@ export const fmtKm = (n) => fmtNum(n) + " km";
 export const monthKey = (s) => s.slice(0, 7);
 export const MONTHS = ["sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"];
 
+/** Hrvatska množina: 1 (21, 31…) -> one; 2–4 (22–24…) -> few; 0, 5–20, 11–14, 111–114… -> many. */
+export function pluralHr(n, one, few, many) {
+  const abs = Math.abs(Math.trunc(Number(n) || 0));
+  const m100 = abs % 100;
+  if (m100 >= 11 && m100 <= 14) return many;
+  const m10 = abs % 10;
+  if (m10 === 1) return one;
+  if (m10 >= 2 && m10 <= 4) return few;
+  return many;
+}
+
 export function relDays(n) {
-  if (n < 0) return `prije ${-n} ${-n === 1 ? "dan" : "dana"}`;
+  if (n < 0) return `prije ${-n} ${pluralHr(-n, "dan", "dana", "dana")}`;
   if (n === 0) return "danas";
   if (n === 1) return "sutra";
-  return `za ${n} dana`;
+  return `za ${n} ${pluralHr(n, "dan", "dana", "dana")}`;
 }
 
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
