@@ -292,6 +292,7 @@ function renderDetail(ctx, id) {
   const costs = store.col("troskovi").filter((t) => t.vehicleId === v.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   const fuels = costs.filter((t) => t.cat === "gorivo");
   const unusualFuel = detectUnusualFuel(v, fuels);
+  const canCosts = !store.isVoditelj && (typeof ctx.enabled === "function" ? ctx.enabled("troskovi") : true) && ctx.canDo("troskovi", "pregled");
   const yearPrefix = todayISO().slice(0, 4);
   const yearCosts = costs.filter((t) => (t.date || "").startsWith(yearPrefix));
   const totalYear = yearCosts.reduce((s, t) => s + (+t.amount || 0), 0);
@@ -415,8 +416,8 @@ function renderDetail(ctx, id) {
       <div class="vu-sub4">
         <div><span>Zadnji servis</span><b>${lastServ ? `${fmtDate(lastServ.date)}${lastServ.km ? " · " + fmtNum(lastServ.km) + (isH ? " h" : " km") : ""}` : "Nije upisan"}</b></div>
         <div><span>Sljedeći servis</span><b>${nextServKm != null ? `${fmtNum(nextServKm)} ${isH ? "h" : "km"}${v.nextServiceDate ? " · " + fmtDate(v.nextServiceDate) : ""}` : (v.nextServiceDate ? fmtDate(v.nextServiceDate) : "Nije zadano")}</b></div>
-        <div><span>Zadnje točenje</span><b>${lastFuel ? `${fmtDate(lastFuel.date)} · ${fmtNum(lastFuel.liters, 1)} l · ${fmtEur(lastFuel.amount)}` : "Nema unosa"}</b></div>
-        <div><span>Trošak ${yearPrefix}.</span><b>${fmtEur(totalYear)}${costPerKm != null ? ` · ${fmtNum(costPerKm, 2)} €/km` : ""}</b></div>
+        <div><span>Zadnje točenje</span><b>${lastFuel ? `${fmtDate(lastFuel.date)} · ${fmtNum(lastFuel.liters, 1)} l${canCosts ? " · " + fmtEur(lastFuel.amount) : ""}` : "Nema unosa"}</b></div>
+        ${canCosts ? `<div><span>Trošak ${yearPrefix}.</span><b>${fmtEur(totalYear)}${costPerKm != null ? ` · ${fmtNum(costPerKm, 2)} €/km` : ""}</b></div>` : ""}
       </div>
     </section>
 
@@ -434,7 +435,7 @@ function renderDetail(ctx, id) {
         }).join("") : '<div class="empty">Nema unesenih rokova ni ugovora o najmu.</div>'}
       </section>
 
-      <section class="flt-card">
+${canCosts ? `      <section class="flt-card">
         <div class="flt-card-h"><span>Troškovi u ${yearPrefix}.</span><div class="flt-card-act"><a href="#/troskovi" data-act="v-tab" data-t="gorivo">Detalji →</a></div></div>
         <div class="vc-big">${fmtEur(totalYear)}</div>
         <div class="vc-cost-sub">${costPerKm != null ? `<b>${fmtNum(costPerKm, 2)} € po km</b>` : isH ? "Troškovi radnog stroja" : "Ukupno u tekućoj godini"}${avgConsumption != null ? ` · prosjek <b>${fmtNum(avgConsumption, 1)} l/100 km</b>` : ""}</div>
@@ -452,7 +453,7 @@ function renderDetail(ctx, id) {
         </div>
         ${!isH ? `<div style="margin-top:16px;font-weight:600;font-size:13px;color:var(--text-primary)">Potrošnja / točenja</div>
         <div class="vc-spark">${(sparkVals.length ? sparkVals : [32, 40, 36, 44, 38, 42]).map((val, i, arr) => `<div class="${i === arr.length - 1 ? "on" : ""}" style="height:${Math.max(18, Math.round((val / sparkMax) * 100))}%" title="${fmtNum(val, 1)} l"></div>`).join("")}</div>` : `<div style="margin-top:16px;font-size:12.5px;color:var(--text-muted)">Stroj: ${esc(v.fuel || "Električno")} · ${fmtMeter(v)}</div>`}
-      </section>
+      </section>` : ""}
 
       <section class="flt-card">
         <div class="flt-card-h"><span>Zadnja upozorenja</span>${realAlerts.length ? `<span class="sp-count">${realAlerts.length}</span>` : ""}</div>
@@ -468,7 +469,7 @@ function renderDetail(ctx, id) {
     ${dlItems.length ? dlItems.map((d) => { const r = ringInfo(d.days); return `<div class="vc-dl"><div class="vc-ring ${r.cls}">${r.short}</div><div class="vc-dl-t"><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><div class="vc-prog"><i class="${r.cls}" style="width:${r.pct}%"></i></div></div></div>`; }).join("") : '<div class="empty">Nema unesenih rokova.</div>'}</div>`;
   } else if (detailTab === "servisi") {
     tabHtml = `<div class="flt-card"><div class="flt-card-h"><span>Servisi (${servisi.length})</span><div class="flt-card-act"><a href="#/servisi">Svi servisi →</a></div></div>
-    <div class="list">${servisi.map((s) => `<div class="list-item"><div class="grow"><div class="t">${esc(s.desc || s.type || "Servis")}</div><div class="s">${fmtDate(s.date)}${s.km ? " · " + fmtKm(s.km) : ""}${s.shop ? " · " + esc(s.shop) : ""}</div></div>${s.cost ? `<b>${fmtEur(s.cost)}</b>` : ""}</div>`).join("") || '<div class="empty">Nema evidentiranih servisa.</div>'}</div></div>`;
+    <div class="list">${servisi.map((s) => `<div class="list-item"><div class="grow"><div class="t">${esc(s.desc || s.type || "Servis")}</div><div class="s">${fmtDate(s.date)}${s.km ? " · " + fmtKm(s.km) : ""}${s.shop ? " · " + esc(s.shop) : ""}</div></div>${canCosts && s.cost ? `<b>${fmtEur(s.cost)}</b>` : ""}</div>`).join("") || '<div class="empty">Nema evidentiranih servisa.</div>'}</div></div>`;
   } else if (detailTab === "gume") {
     tabHtml = `<div class="flt-card"><div class="flt-card-h"><span>Gume (${gume.length})</span><div class="flt-card-act"><a href="#/gume">Sve gume →</a></div></div>
     <div class="list">${gume.map((g) => `<div class="list-item"><div class="grow"><div class="t">${esc(g.brand || g.season || "Gume")} ${esc(g.size || "")}</div><div class="s">${fmtDate(g.date)}${g.note ? " · " + esc(g.note) : ""}</div></div></div>`).join("") || '<div class="empty">Nema zapisa o gumama.</div>'}</div></div>`;
@@ -483,10 +484,10 @@ function renderDetail(ctx, id) {
     </div>`;
   } else if (detailTab === "gorivo") {
     tabHtml = `
-    ${unusualFuel.length ? `<div class="fuel-anomaly-banner">${icon("triangle-alert", "icon-md")}<div><b>Otkriveno neobično točenje (${unusualFuel.length}):</b> ${unusualFuel.map((f) => `${fmtDate(f.date)} — ${fmtNum(f.liters, 1)} l (${fmtEur(f.amount)})`).join("; ")}</div></div>` : ""}
+    ${unusualFuel.length ? `<div class="fuel-anomaly-banner">${icon("triangle-alert", "icon-md")}<div><b>Otkriveno neobično točenje (${unusualFuel.length}):</b> ${unusualFuel.map((f) => `${fmtDate(f.date)} — ${fmtNum(f.liters, 1)} l${canCosts ? ` (${fmtEur(f.amount)})` : ""}`).join("; ")}</div></div>` : ""}
     <div class="card card-flush"><div class="card-head" style="padding:16px 18px 0"><h3>Gorivo i potrošnja (${fuels.length})</h3><a class="btn btn-secondary btn-small" href="#/potrosnja-vozila">Potrošnja cijele flote</a></div>
     <div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Datum</th><th>Postaja / Opis</th><th class="numeric">Litre</th><th class="numeric">Km</th><th class="numeric">Iznos</th><th>Provjera</th></tr></thead>
-    <tbody>${fuels.map((f) => `<tr><td class="main">${fmtDate(f.date)}</td><td>${esc(f.station || f.note || "—")}</td><td class="numeric"><b>${fmtNum(f.liters, 1)} l</b></td><td class="numeric">${f.km ? fmtKm(f.km) : "—"}</td><td class="numeric">${fmtEur(f.amount)}</td><td>${unusualFuel.includes(f) ? statusChip("danger", "Neobično") : statusChip("ok", "Uredno")}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nema unosa goriva za ovo vozilo.</td></tr>'}</tbody></table></div></div>`;
+    <tbody>${fuels.map((f) => `<tr><td class="main">${fmtDate(f.date)}</td><td>${esc(f.station || f.note || "—")}</td><td class="numeric"><b>${fmtNum(f.liters, 1)} l</b></td><td class="numeric">${f.km ? fmtKm(f.km) : "—"}</td><td class="numeric">${canCosts ? fmtEur(f.amount) : "—"}</td><td>${unusualFuel.includes(f) ? statusChip("danger", "Neobično") : statusChip("ok", "Uredno")}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nema unosa goriva za ovo vozilo.</td></tr>'}</tbody></table></div></div>`;
   } else if (detailTab === "kvarovi") {
     tabHtml = `<div class="grid-2">
       <div class="flt-card"><div class="flt-card-h"><span>Kvarovi (${kvarovi.length})</span><div class="flt-card-act"><a href="#/zadaci">Otvori inbox →</a></div></div>
@@ -521,7 +522,7 @@ function renderDetail(ctx, id) {
     <div class="vc-hero-right">
       <a class="btn btn-secondary" href="#/primopredaja">Primopredaja</a>
       <button type="button" class="btn btn-secondary" data-act="v-quick-km" data-id="${esc(v.id)}">${isH ? "Upiši sate" : "Upiši km"}</button>
-      <button type="button" class="btn btn-primary" data-act="v-quick-cost" data-id="${esc(v.id)}">+ Novi trošak</button>
+      ${canCosts ? `<button type="button" class="btn btn-primary" data-act="v-quick-cost" data-id="${esc(v.id)}">+ Novi trošak</button>` : ""}
       <button type="button" class="icon-button" data-act="v-edit" data-id="${esc(v.id)}" title="Uredi vozilo / najam" aria-label="Uredi">${icon("pencil", "icon-sm")}</button>
       <button type="button" class="icon-button" data-act="v-move" data-id="${esc(v.id)}" title="Premjesti u drugu poslovnicu" aria-label="Premjesti">${icon("building-2", "icon-sm")}</button>
     </div>

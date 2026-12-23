@@ -1744,8 +1744,12 @@ html[data-theme="tamna"] .chip {
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
 }
 
-.chip.on b,
+.chip.on b {
+  color: #FFFFFF !important;
+}
+
 .seg-tab.on .seg-cnt {
+  background: rgba(11, 20, 38, 0.38) !important;
   color: #FFFFFF !important;
 }
 
