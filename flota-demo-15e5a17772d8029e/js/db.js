@@ -40,11 +40,14 @@ export async function usersFn(body) {
   return j;
 }
 
+const withSignal = (q, signal) => (signal && typeof q?.abortSignal === "function" ? q.abortSignal(signal) : q);
+
 async function all(q, signal) {
   const out = [];
   for (let from = 0; ; from += 1000) {
     if (signal?.aborted) return null;
-    const { data, error } = await q().range(from, from + 999);
+    const { data, error } = await withSignal(q().range(from, from + 999), signal);
+    if (signal?.aborted) return null;
     if (error) throw error;
     out.push(...data); if (data.length < 1000) return out;
     if (signal?.aborted) return null;
@@ -54,14 +57,16 @@ async function all(q, signal) {
 /** Sve što prijavljeni korisnik smije vidjeti (RLS odlučuje). */
 export async function fetchAll(userId, signal) {
   if (isDemo) return signal?.aborted ? null : demo.fetchAll(userId);
+  if (signal?.aborted) return null;
   const c = client();
-  let mq = c.from("flota_members").select("*").eq("user_id", userId);
+  let mq = withSignal(c.from("flota_members").select("*").eq("user_id", userId), signal);
   const { data: me, error: e1 } = await mq.maybeSingle();
+  if (signal?.aborted) return null;
   if (e1) throw e1;
   if (!me) { const e = new Error("Korisnik nije povezan ni s jednom tvrtkom."); e.noMember = true; throw e; }
   if (!me.active) { const e = new Error("Prijava je isključena. Javi se administratoru."); e.noMember = true; throw e; }
   const [company, members, branches, vehicles, records, memberBranches] = await Promise.all([
-    c.from("flota_companies").select("*").eq("id", me.company_id).single().then((r) => { if (r.error) throw r.error; return r.data; }),
+    withSignal(c.from("flota_companies").select("*").eq("id", me.company_id), signal).single().then((r) => { if (signal?.aborted) return null; if (r.error) throw r.error; return r.data; }),
     all(() => c.from("flota_members").select("*").order("name"), signal), // PER-142: uz prava voditelja (rights)
     all(() => c.from("flota_branches").select("*").order("sort").order("name"), signal),
     all(() => c.from("flota_vehicles").select("*").order("id"), signal),
@@ -69,7 +74,7 @@ export async function fetchAll(userId, signal) {
     // P1-3: poslovnice voditelja (uprava vidi sve, voditelj svoje); prije migracije tablice nema → prazno
     all(() => c.from("flota_member_branches").select("user_id, branch_id"), signal).catch(() => []),
   ]);
-  if ([members, branches, vehicles, records, memberBranches].includes(null)) return null; // odjava usred učitavanja
+  if (signal?.aborted || [company, members, branches, vehicles, records, memberBranches].includes(null)) return null; // odjava usred učitavanja
   return { me, company, members, branches, vehicles, records, memberBranches };
 }
 
@@ -98,18 +103,81 @@ export async function reviewRecord(id, decision, reason) {
 }
 
 /* ---------- Uživo (Supabase Realtime) ---------- */
-/* Obavijest o novom kvaru/šteti/primopredaji: pretplata na izmjene flota_records svoje tvrtke. Poslužitelj šalje samo retke koje
-   prijavljeni korisnik smije čitati (RLS). Vraća funkciju za prekid pretplate. onChange() = stigla izmjena; onStatus(ok) = stanje veze. */
+/* Obavijest o novom kvaru/šteti/primopredaji/zadatku: pretplata na izmjene flota_records svoje tvrtke. Poslužitelj šalje samo retke koje
+   prijavljeni korisnik smije čitati (RLS). Prije subscribe() postavlja se autentificirani JWT na Realtime klijent (setAuth) kako kanal ne bi
+   krenuo s anon ključem (uzrok propuštenih događaja nakon osvježavanja stranice, #12), te se prati TOKEN_REFRESHED. Vraća funkciju za prekid. */
+export function isLiveConnected() {
+  if (isDemo || !sb) return false;
+  return typeof sb.realtime?.isConnected === "function" ? !!sb.realtime.isConnected() : true;
+}
+
 export function watchRecords(companyId, onChange, onStatus) {
-  if (isDemo) { onStatus?.(false); return () => {}; }
+  if (isDemo) { onStatus?.(false, "DEMO"); return () => {}; }
   const c = client();
   let ch = null;
-  try {
-    ch = c.channel("flota-records-" + companyId + "-" + Math.random().toString(36).slice(2, 8))
-      .on("postgres_changes", { event: "*", schema: "public", table: "flota_records", filter: "company_id=eq." + companyId }, () => { try { onChange(); } catch (e) { console.warn(e); } })
-      .subscribe((status) => onStatus?.(status === "SUBSCRIBED", status));
-  } catch (e) { console.warn("Pretplata uživo nije uspjela", e?.message || e); onStatus?.(false); }
-  return () => { if (ch) { try { c.removeChannel(ch); } catch { /* već zatvoreno */ } ch = null; } };
+  let authSub = null;
+  let stopped = false;
+
+  const subscribeChannel = () => {
+    if (stopped) return;
+    try {
+      const created = c.channel("flota-records-" + companyId + "-" + Math.random().toString(36).slice(2, 8))
+        .on("postgres_changes", { event: "*", schema: "public", table: "flota_records", filter: "company_id=eq." + companyId }, () => {
+          if (stopped) return;
+          try { onChange(); } catch (e) { console.warn(e); }
+        })
+        .subscribe((status) => {
+          if (stopped) return;
+          onStatus?.(status === "SUBSCRIBED", status);
+        });
+      ch = created;
+      if (stopped && ch) {
+        try { c.removeChannel(ch); } catch { /* već zatvoreno */ }
+        ch = null;
+      }
+    } catch (e) {
+      console.warn("Pretplata uživo nije uspjela", e?.message || e);
+      if (!stopped) onStatus?.(false, "CHANNEL_ERROR");
+    }
+  };
+
+  if (typeof c.auth?.onAuthStateChange === "function" && typeof c.realtime?.setAuth === "function") {
+    try {
+      const res = c.auth.onAuthStateChange((event, ses) => {
+        if (stopped) return;
+        if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && ses?.access_token) {
+          Promise.resolve(c.realtime.setAuth(ses.access_token)).catch((e) => console.warn("Realtime setAuth nije uspio", e?.message || e));
+        }
+      });
+      authSub = res?.data?.subscription || null;
+    } catch (e) { console.warn("Realtime auth praćenje nije uspjelo", e?.message || e); }
+  }
+
+  const needsAuthPrep = typeof c.realtime?.setAuth === "function" && typeof c.auth?.getSession === "function";
+  if (!needsAuthPrep) {
+    subscribeChannel();
+  } else {
+    (async () => {
+      try {
+        const { data } = await c.auth.getSession();
+        if (stopped) return;
+        const token = data?.session?.access_token;
+        if (!token) { onStatus?.(false, "NO_SESSION"); return; }
+        await c.realtime.setAuth(token);
+        if (stopped) return;
+        subscribeChannel();
+      } catch (e) {
+        console.warn("Realtime prijava nije uspjela", e?.message || e);
+        if (!stopped) onStatus?.(false, "AUTH_ERROR");
+      }
+    })();
+  }
+
+  return () => {
+    stopped = true;
+    if (authSub) { try { authSub.unsubscribe(); } catch { /* već zatvoreno */ } authSub = null; }
+    if (ch) { try { c.removeChannel(ch); } catch { /* već zatvoreno */ } ch = null; }
+  };
 }
 
 

@@ -676,7 +676,7 @@ async function flushReport() {
     actions: [{ label: "Kasnije" }, { label: "Prikaži", primary: true, run: () => showRejected() }] });
   // FLT-015: upozorenje jednom po otvaranju dok prijenos nije dovršen
   if (db.outbox.migrationPending) { if (!migrationWarned) { migrationWarned = true; migrationWarn(); } } else migrationWarned = false;
-  if (sent > 0) { appliedSeq = ++pullSeq; if (livePending) liveAgain = true; }
+  if (sent > 0) { appliedSeq = ++pullSeq; if (livePendingEpoch && livePendingEpoch === liveEpoch) liveAgain = true; }
   refreshChip();
   return sent;
 }
@@ -770,6 +770,7 @@ export async function sync({ quiet = true, fetchFn = db.fetchAll, flushFn = flus
   try { const changed = await pull(m.userId, fetchFn); refreshChip(); if (changed || sent) render(); } catch (e) { refreshChip(); console.warn("Osvježavanje nije uspjelo", e?.message || e); }
 }
 export async function boot(ses, { fetchFn = db.fetchAll, skipTimers = false } = {}) {
+  stopLive();
   noticeSession++;
   laterNotices.clear(); // FLT-021: nova prijava = novi prikaz; nepregledane obavijesti se opet pokažu
   const uid = ses.user.id;
@@ -784,6 +785,7 @@ export async function boot(ses, { fetchFn = db.fetchAll, skipTimers = false } = 
     if (e.noMember) { await db.signOut(); store.forget(uid); store.clear(); return renderLogin(e.message); }
     if (!cached) return renderLogin((typeof navigator === "undefined" || navigator.onLine) ? "Podaci se ne mogu učitati. Pokušaj ponovno." : "Nema veze s internetom. Prva prijava treba vezu.");
   }
+  if (ctl !== loadCtl) return;
   render();
   if (skipTimers) return;
   sync();
@@ -796,39 +798,97 @@ export async function boot(ses, { fetchFn = db.fetchAll, skipTimers = false } = 
    Pretplata na flota_records svoje tvrtke; poslužitelj šalje samo retke koje korisnik smije čitati (RLS). Na događaj se podaci
    ponovno učitaju (kao kod redovnog osvježavanja) i prikaže se skočna obavijest + kratki zvuk + obavijest preglednika (ako je dopuštena).
    Ako pretplata padne, rezerva je češće osvježavanje (svakih LIVE_FALLBACK_MS umjesto 45 s). */
-const SYNC_MS = 45000, LIVE_FALLBACK_MS = 10000;
-let liveStop = null, liveOk = false, liveTimer = null, livePending = false, liveAgain = false;
-export const liveState = () => ({ subscribed: liveOk, active: !!liveStop });
-function stopLive() { liveStop?.(); liveStop = null; liveOk = false; liveAgain = false; clearTimeout(liveTimer); liveTimer = null; clearInterval(fallbackTimer); fallbackTimer = null; }
+const SYNC_MS = 45000, LIVE_FALLBACK_MS = 10000, LIVE_RECONNECT_BASE_MS = 1500, LIVE_RECONNECT_MAX_MS = 30000, LIVE_CONNECT_GRACE_MS = 5000;
+let liveStop = null, liveOk = false, liveTimer = null, livePendingEpoch = 0, liveAgain = false;
+let liveReconnectTimer = null, liveReconnectAttempt = 0, liveEpoch = 0, liveStartedAt = 0;
+export const liveState = () => ({ subscribed: liveOk, active: !!liveStop, reconnecting: !!liveReconnectTimer });
+function stopLive() {
+  liveEpoch++;
+  liveStop?.(); liveStop = null;
+  liveOk = false; livePendingEpoch = 0; liveAgain = false; liveStartedAt = 0;
+  clearTimeout(liveTimer); liveTimer = null;
+  clearTimeout(liveReconnectTimer); liveReconnectTimer = null;
+  liveReconnectAttempt = 0;
+  clearInterval(fallbackTimer); fallbackTimer = null;
+}
 let fallbackTimer = null;
-function startLive() {
+function scheduleLiveReconnect(epoch) {
+  if (epoch !== liveEpoch || !store.ready || db.isDemo) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  if (liveReconnectTimer) return;
+  const delay = Math.min(LIVE_RECONNECT_MAX_MS, LIVE_RECONNECT_BASE_MS * Math.pow(2, liveReconnectAttempt));
+  liveReconnectAttempt = Math.min(liveReconnectAttempt + 1, 6);
+  liveReconnectTimer = setTimeout(() => {
+    liveReconnectTimer = null;
+    if (epoch !== liveEpoch || !store.ready || db.isDemo || liveOk) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return; // M12-2: ne otvaraj kanal dok je uređaj offline
+    startLive({ resetBackoff: false });
+  }, delay);
+}
+function startLive({ resetBackoff = true } = {}) {
+  const prevAttempt = resetBackoff ? 0 : liveReconnectAttempt;
   stopLive();
+  liveReconnectAttempt = prevAttempt;
   if (db.isDemo || !store.ready) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return; // M12-2: oporavak prepusti 'online' događaju
+  const epoch = ++liveEpoch;
+  liveStartedAt = Date.now();
   const cid = store.meta.companyId;
   // dok pretplata nije potvrđena (ili je pala), rezerva: osvježavanje svakih LIVE_FALLBACK_MS
   fallbackTimer = setInterval(() => sync(), LIVE_FALLBACK_MS);
   let stopped = false;
-  const stop = db.watchRecords(cid, () => liveSoon(), (ok) => {
-    const was = liveOk; liveOk = ok;
+  let stopFn = () => {};
+  let tearDownSync = false;
+  stopFn = db.watchRecords(cid, () => {
+    if (!stopped && epoch === liveEpoch) liveSoon();
+  }, (ok, status) => {
+    if (stopped || epoch !== liveEpoch) return;
+    const was = liveOk; liveOk = !!ok;
     // status može stići i sinkrono (prije nego je liveStop postavljen), zato vlastita zastavica
-    if (ok) { clearInterval(fallbackTimer); fallbackTimer = null; }
-    else if (!stopped && !fallbackTimer) fallbackTimer = setInterval(() => sync(), LIVE_FALLBACK_MS);
-    if (ok && !was) liveSoon(); // nakon (ponovnog) spajanja provjeri što je stiglo dok veza nije radila
+    if (ok) {
+      clearInterval(fallbackTimer); fallbackTimer = null;
+      clearTimeout(liveReconnectTimer); liveReconnectTimer = null;
+      liveReconnectAttempt = 0;
+      if (!was) liveSoon(); // nakon (ponovnog) spajanja provjeri što je stiglo dok veza nije radila
+    } else {
+      if (!fallbackTimer) fallbackTimer = setInterval(() => sync(), LIVE_FALLBACK_MS);
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED" || status === "AUTH_ERROR" || status === "NO_SESSION") {
+        stopped = true;
+        tearDownSync = true;
+        liveStartedAt = 0;
+        try { stopFn(); } catch { /* već zatvoreno */ }
+        scheduleLiveReconnect(epoch);
+      }
+    }
   });
-  liveStop = () => { stopped = true; stop(); };
+  if (tearDownSync) {
+    try { stopFn(); } catch { /* već zatvoreno */ }
+    liveStop = () => { stopped = true; };
+  } else {
+    liveStop = () => { stopped = true; stopFn(); };
+  }
   if (liveOk) { clearInterval(fallbackTimer); fallbackTimer = null; }
+}
+function ensureLive() {
+  if (db.isDemo || !store.ready) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  const sockOk = typeof db.isLiveConnected === "function" ? db.isLiveConnected() : true;
+  // R1: ne prekidaj svježe spajanje koje još čeka SUBSCRIBED dok je socket spojen
+  if (liveStop && !liveOk && !liveReconnectTimer && sockOk && liveStartedAt && (Date.now() - liveStartedAt) < LIVE_CONNECT_GRACE_MS) return;
+  if (!liveStop || !liveOk || !sockOk) startLive({ resetBackoff: true });
 }
 function liveSoon() { clearTimeout(liveTimer); liveTimer = setTimeout(livePull, 300); }
 async function livePull() {
-  if (!store.ready || (typeof navigator !== "undefined" && !navigator.onLine)) return;
-  if (livePending) { liveAgain = true; return; }
-  livePending = true;
-  const ctl = loadCtl, seq = ++pullSeq;
+  if (!store.ready || !liveStop || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+  const ctl = loadCtl, epoch = liveEpoch;
+  if (livePendingEpoch === epoch && epoch !== 0) { liveAgain = true; return; }
+  livePendingEpoch = epoch;
+  const seq = ++pullSeq;
   try {
     const before = new Set(store.raw("obavijesti").map((n) => n.id));
     const m = store.meta;
     const rows = await db.fetchAll(m.userId, ctl?.signal);
-    if (!rows || ctl !== loadCtl || !store.ready || seq < appliedSeq) return; // odjava ili već primijenjen noviji odgovor (#189, F2-7d)
+    if (!rows || ctl !== loadCtl || epoch !== liveEpoch || !store.ready || seq < appliedSeq) return; // odjava, promjena sesije ili noviji odgovor (#189, F2-7d, M12-1)
     const sig = sigOf(rows);
     if (sig === lastSig) { markPullSuccess(ctl, seq); refreshChip(); return; }
     if (formBusy()) { clearTimeout(liveTimer); liveTimer = setTimeout(livePull, 1500); return; }
@@ -839,8 +899,10 @@ async function livePull() {
     if (fresh.length) announce(fresh);
   } catch (e) { markPullFailure(ctl, seq); refreshChip(); console.warn("Osvježavanje uživo nije uspjelo", e?.message || e); }
   finally {
-    livePending = false;
-    if (liveAgain && liveStop) { liveAgain = false; liveSoon(); }
+    if (livePendingEpoch === epoch) {
+      livePendingEpoch = 0;
+      if (liveAgain && liveStop && epoch === liveEpoch) { liveAgain = false; liveSoon(); }
+    }
   }
 }
 /* Zvuk obavijesti (bez datoteke); preglednik ga dopušta tek nakon prvog klika/dodira na stranici.
@@ -869,9 +931,9 @@ function announce(list) {
   if (!list.some(isFaultNotice)) noticeAudio.play("normal"); // kvar već ima zvuk iz potvrđenog prikaza
   try { if ("Notification" in window && Notification.permission === "granted") { const x = new Notification(n.title || "DH-Logix Flota", { body: (n.text || "") + (list.length > 1 ? ` (+${list.length - 1})` : ""), tag: "flota-" + n.id, icon: "icons/icon-192.png" }); x.onclick = () => { window.focus(); if (n.href) ctx.nav(n.href); x.close(); }; } } catch { /* obavijest preglednika nije dostupna */ }
 }
-window.addEventListener("online", () => sync());
-window.addEventListener("offline", () => refreshChip());
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
+window.addEventListener("online", () => { ensureLive(); sync(); });
+window.addEventListener("offline", () => { clearTimeout(liveReconnectTimer); liveReconnectTimer = null; refreshChip(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { ensureLive(); sync(); } });
 ctx.sync = (o) => sync(o);
 ctx.flushSoon = (() => { let t = null; return () => { clearTimeout(t); t = setTimeout(async () => {
   if (!store.ready || !store.pending || !navigator.onLine) return;

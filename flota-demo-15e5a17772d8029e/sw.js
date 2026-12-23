@@ -6,7 +6,7 @@ const VERZIJA = "0.3.9";
 const SCOPE = self.registration.scope;
 const PREFIKS = "dh-logix-flota:" + new URL(SCOPE).pathname + ":";
 /* LJUSKA:POCETAK (generira tools/sw-ljuska.mjs, ne uređivati ručno) */
-const PAKET = "22433c0684";
+const PAKET = "68fefffdb2";
 const LJUSKA = [
   "./",
   "index.html",
