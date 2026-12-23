@@ -1,6 +1,9 @@
 /* DEMO 17.12.2026: izračuni za nove demo mogućnosti „Potrošnja po vozilu” i „Mjesečni izvještaj troškova”.
    Čiste funkcije bez pristupa bazi i bez izmjena podataka (samo čitanje postojećih zbirki). Bez ovisnosti o pregledniku. */
 
+import { amountEurOf, normalizeCountryCode, normalizeCurrencyCode } from "./valute.js";
+import { normalizeFuel, normalizeVehicleType, fuelLabel, vehicleTypeLabel } from "./normalizacija.js";
+
 export const DEV_LIMIT = 0.2;          // odstupanje > 20 % = upozorenje
 export const MIN_DIST = 50;            // najmanji razmak između dva točenja (km) da bi se računao interval
 export const PLAUSIBLE = [2, 60];      // mogući raspon l/100 km (kao postojeći modul Potrošnja goriva)
@@ -147,11 +150,13 @@ export function consumptionRows(data, { today = new Date().toISOString().slice(0
   // usporedba sa sličnim vozilima: ista vrsta (i gorivo ako ima ≥ 3), inače cijela flota; usporedba s medijanom
   const valid = rows.filter((r) => r.avg != null);
   for (const r of valid) {
-    const same = valid.filter((o) => o !== r && (o.vehicle.type || "") === (r.vehicle.type || ""));
-    const sameFuel = same.filter((o) => (o.vehicle.fuel || "") === (r.vehicle.fuel || ""));
+    const rType = normalizeVehicleType(r.vehicle.type || "");
+    const rFuel = normalizeFuel(r.vehicle.fuel || "");
+    const same = valid.filter((o) => o !== r && normalizeVehicleType(o.vehicle.type || "") === rType);
+    const sameFuel = same.filter((o) => normalizeFuel(o.vehicle.fuel || "") === rFuel);
     let peers = null, kind = null;
-    if (sameFuel.length >= 3) { peers = sameFuel; kind = `${r.vehicle.type || "ista vrsta"} · ${r.vehicle.fuel}`; }
-    else if (same.length >= 3) { peers = same; kind = r.vehicle.type || "ista vrsta"; }
+    if (sameFuel.length >= 3) { peers = sameFuel; kind = `${rType ? vehicleTypeLabel(rType) : "ista vrsta"} · ${fuelLabel(rFuel)}`; }
+    else if (same.length >= 3) { peers = same; kind = rType ? vehicleTypeLabel(rType) : "ista vrsta"; }
     else { const all = valid.filter((o) => o !== r); if (all.length >= 3) { peers = all; kind = "cijela flota"; } }
     if (!peers) continue;
     const m = median(peers.map((o) => o.avg));
@@ -184,16 +189,25 @@ export function prevMonth(ym) { let [y, m] = ym.split("-").map(Number); m--; if 
 export function costItems(data) {
   const out = [];
   const tr = data.troskovi || [];
-  for (const t of tr) { const a = num(t.amount); if (a == null || !t.date) continue; out.push({ vehicleId: t.vehicleId || null, date: day(t.date), cat: CATS[t.cat] ? t.cat : "ostalo", amount: a, liters: num(t.liters), src: "troskovi" }); }
+  for (const t of tr) { const rawA = num(t.amount); if (rawA == null || !t.date) continue; const a = amountEurOf(t); out.push({ vehicleId: t.vehicleId || null, date: day(t.date), cat: CATS[t.cat] ? t.cat : "ostalo", amount: a, liters: num(t.liters), src: "troskovi", rateEstimated: !!t.rate_estimated, rateFallback: !!t.exchange_rate_fallback }); }
   const svcT = tr.filter((t) => t.cat === "servis");
   for (const s of data.servisi || []) {
-    const a = num(s.cost); if (!(a > 0) || !s.date) continue;
-    const dup = svcT.some((t) => t.vehicleId === s.vehicleId && day(t.date) === day(s.date) && Math.abs((num(t.amount) ?? NaN) - a) < 0.005);
-    if (!dup) out.push({ vehicleId: s.vehicleId || null, date: day(s.date), cat: "servis", amount: a, liters: null, src: "servisi" });
+    const rawA = num(s.cost); if (!(rawA > 0) || !s.date) continue;
+    const sCur = normalizeCurrencyCode(s.currency) || "EUR";
+    const dup = svcT.some((t) => {
+      if (t.serviceId && s.id) return t.serviceId === s.id;
+      const tCur = normalizeCurrencyCode(t.currency) || "EUR";
+      return !t.serviceId && t.vehicleId === s.vehicleId && day(t.date) === day(s.date) && tCur === sCur && Math.abs((num(t.amount) ?? NaN) - rawA) < 0.005;
+    });
+    if (!dup) {
+      const a = amountEurOf({ ...s, amount: rawA });
+      out.push({ vehicleId: s.vehicleId || null, date: day(s.date), cat: "servis", amount: a, liters: null, src: "servisi", rateEstimated: !!s.rate_estimated, rateFallback: !!s.exchange_rate_fallback });
+    }
   }
   for (const k of data.kazne || []) {
-    const a = num(k.amount); if (!(a > 0) || !k.date) continue;
-    out.push({ vehicleId: k.vehicleId || null, date: day(k.date), cat: "kazne", amount: a, liters: null, src: "kazne" });
+    const rawA = num(k.amount); if (!(rawA > 0) || !k.date) continue;
+    const a = amountEurOf({ ...k, amount: rawA });
+    out.push({ vehicleId: k.vehicleId || null, date: day(k.date), cat: "kazne", amount: a, liters: null, src: "kazne", rateEstimated: !!k.rate_estimated, rateFallback: !!k.exchange_rate_fallback });
   }
   return out;
 }
@@ -211,7 +225,7 @@ export function defaultMonth(items, today) {
 }
 
 /** Izvještaj za mjesec. vehicles = vozila u opsegu (već filtrirana po poslovnici). */
-export function monthlyReport(data, { month, vehicles, branches, today }) {
+export function monthlyReport(data, { month, vehicles, branches, today, defaultCountry = "HR" }) {
   const items = costItems(data).filter((i) => i.date.slice(0, 7) === month);
   const vids = new Set(vehicles.map((v) => v.id));
   const inScope = items.filter((i) => i.vehicleId && vids.has(i.vehicleId));
@@ -240,11 +254,23 @@ export function monthlyReport(data, { month, vehicles, branches, today }) {
     b.total += r.total; if (r.km > 0) b.km += r.km;
   }
   const perBranch = [...byBranch.values()].map((b) => ({ ...b, perKm: b.km > 0 ? b.total / b.km : null })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "hr"));
+  const bCountry = new Map((branches || []).map((b) => [b.id, normalizeCountryCode(b.country || b.drzava || "HR")]));
+  const byCountry = new Map();
+  for (const r of perVehicle) {
+    const defCc = normalizeCountryCode(defaultCountry, "HR"); const cc = r.vehicle.branchId ? (bCountry.get(r.vehicle.branchId) || defCc) : defCc;
+    if (!byCountry.has(cc)) byCountry.set(cc, { country: cc, vehicles: 0, cats: zero(), total: 0, liters: 0, km: 0, perKm: null });
+    const g = byCountry.get(cc); g.vehicles++;
+    for (const c of cats) g.cats[c] += r.cats[c];
+    g.total += r.total; g.liters += r.liters; if (r.km > 0) g.km += r.km;
+  }
+  const perCountry = [...byCountry.values()].map((g) => ({ ...g, perKm: g.km > 0 ? g.total / g.km : null })).sort((a, b) => b.total - a.total || a.country.localeCompare(b.country));
   const totals = zero(); let total = 0, km = 0, liters = 0;
   for (const r of perVehicle) { for (const c of cats) totals[c] += r.cats[c]; total += r.total; if (r.km > 0) km += r.km; liters += r.liters; }
   const unassigned = items.filter((i) => !i.vehicleId).reduce((s, i) => s + i.amount, 0);
-  return { month, cats, totals, total, km, liters, perKm: km > 0 ? total / km : null, perVehicle: perVehicle.sort((a, b) => b.total - a.total), perBranch, unassigned,
-    vehiclesWithCost: perVehicle.filter((r) => r.total > 0).length };
+  const estimatedCount = inScope.filter((i) => i.rateEstimated).length;
+  const fallbackCount = inScope.filter((i) => i.rateFallback).length;
+  return { month, cats, totals, total, km, liters, perKm: km > 0 ? total / km : null, perVehicle: perVehicle.sort((a, b) => b.total - a.total), perBranch, perCountry, unassigned,
+    estimatedCount, fallbackCount, vehiclesWithCost: perVehicle.filter((r) => r.total > 0).length };
 }
 
 /** Zaokruživanje za izvoz; neispravan broj = null (prazna ćelija). */

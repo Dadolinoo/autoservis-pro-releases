@@ -9,12 +9,12 @@ export const IS_DEMO = DEMO_PAKET === "ogledni" || globalThis.FLOTA_DEMO_MODE ==
 const KEY = "dh-logix-flota.ogledni.v1", SES = "dh-logix-flota.ogledni.sesija", FOTO = "dh-logix-flota.ogledni.racuni";
 export const DEMO_CID = "00000000-0000-4000-8000-00000000de00";
 export const DEMO_USERS = { admin: "00000000-0000-4000-8000-00000000ad01", driver: "00000000-0000-4000-8000-00000000d001" };
-const DRIVERS = ["Marko Horvat", "Ivan Kovačević", "Josip Babić", "Luka Marić", "Tomislav Jurić", "Ante Novak", "Mario Knežević", "Davor Vuković"];
+const DRIVERS = ["Petar Kovačić", "Ivan Kovačević", "Josip Babić", "Luka Marić", "Tomislav Jurić", "Ante Novak", "Mario Knežević", "Davor Vuković"];
 const VANS = [["Renault", "Kangoo Van"], ["Citroën", "Berlingo Van"], ["Fiat", "Doblò Cargo"], ["Volkswagen", "Caddy Cargo"], ["Peugeot", "Partner"], ["Opel", "Combo Cargo"], ["Ford", "Transit Connect"], ["Toyota", "Proace City"]];
 const TRUCKS = [["Iveco", "Daily 35S16"], ["Renault", "Master L3H2"], ["Mercedes-Benz", "Sprinter 516"], ["Ford", "Transit 350 L4"], ["Volkswagen", "Crafter 50"]];
 const PLATE = { Zagreb: "ZG", Split: "ST", Osijek: "OS", Rijeka: "RI", Zadar: "ZD", Varaždin: "VŽ", Karlovac: "KA", Pula: "PU", Šibenik: "ŠI", Dubrovnik: "DU", Sisak: "SK", Bjelovar: "BJ", Koprivnica: "KC", Čakovec: "ČK", Vinkovci: "VK", Vukovar: "VU", "Slavonski Brod": "SB", Požega: "PŽ", Virovitica: "VT", Gospić: "GS" };
 const LETTERS = "ABCDEFGHIJKLMNOPRSTUVZ";
-const GENERIC = [{ name: "Centralno skladište", kind: "skladiste", city: "Zagreb", address: "Ogledna 1" }, { name: "Poslovnica Zagreb", city: "Zagreb", address: "Ilica 100" }, { name: "Poslovnica Split", city: "Split", address: "Poljička 5" }, { name: "Poslovnica Osijek", city: "Osijek", address: "Vukovarska 20" }, { name: "Poslovnica Rijeka", city: "Rijeka", address: "Riječka 5" }];
+const GENERIC = [{ name: "Uprava", kind: "uprava", city: "Zagreb", address: "Slavonska avenija 26" }, { name: "Centralno skladište", kind: "skladiste", city: "Zagreb", address: "Jankomir 25" }, { name: "Poslovnica Zagreb", city: "Zagreb", address: "Ilica 100" }, { name: "Poslovnica Split", city: "Split", address: "Poljička 5" }, { name: "Poslovnica Osijek", city: "Osijek", address: "Vukovarska 20" }, { name: "Poslovnica Rijeka", city: "Rijeka", address: "Riječka 5" }];
 const uuid = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 
 /** Ogledni podaci (isti oblik redova kao iz baze). Čista funkcija: koristi se u pregledniku i u testu. */
@@ -23,9 +23,9 @@ export async function generate({ branches = null, logo = null, companyName = nul
   const src = branches && branches.length ? [{ name: "Centralno skladište", kind: "skladiste", city: "Zagreb", address: "Ogledna adresa" }, ...branches.map((b) => ({ ...b, kind: "poslovnica" }))] : GENERIC;
   const brRows = src.map((b, i) => ({ company_id: DEMO_CID, id: "br-" + String(i).padStart(3, "0"), sort: b.kind === "skladiste" ? 0 : 10, name: b.name, kind: b.kind || "poslovnica", city: b.city || "", address: b.address || "", postal: b.postal || "", phone: b.phone || "", hours: b.hours || "", updated_at: today + "T08:00:00Z" }));
   const name = companyName || (branches && branches.length ? "Ciak Auto – demo" : "Primjer d.o.o. (demo)");
-  const loginBr = brRows.find((b) => /Jankomir/.test(b.name)) || brRows[1] || brRows[0];
+  const loginBr = brRows.find((b) => /Jankomir|Zagreb/.test(b.name) && b.kind === "poslovnica") || brRows[2] || brRows[1] || brRows[0];
   const members = [{ user_id: DEMO_USERS.admin, company_id: DEMO_CID, username: "demo.admin", name: "Administrator (demo)", role: "admin", active: true, branch_id: brRows[0].id },
-    { user_id: DEMO_USERS.driver, company_id: DEMO_CID, username: "demo.vozac", name: "Test Vozač (demo)", role: "vozac", active: true, branch_id: loginBr.id }];
+    { user_id: DEMO_USERS.driver, company_id: DEMO_CID, username: "demo.vozac", name: "Marko Horvat", role: "vozac", active: true, branch_id: loginBr.id }];
   DRIVERS.forEach((n, i) => members.push({ user_id: uuid(5000 + i), company_id: DEMO_CID, username: "demo.vozac" + (i + 1), name: n + " (demo)", role: "vozac", active: true, branch_id: brRows[(i * 5 + 1) % brRows.length].id }));
   const users = members.map((m) => ({ id: m.user_id, name: m.name, role: m.role === "admin" ? "admin" : "driver", branchId: m.branch_id }));
   const tenant = { id: DEMO_CID, users, data: {} };
@@ -41,7 +41,15 @@ export async function generate({ branches = null, logo = null, companyName = nul
         vin: "DEMO" + String(100000000000 + Math.floor(rnd() * 899999999999)).slice(0, 13), fuel: "Dizel", km: Math.round((2026 - year + 1) * (heavy ? 42000 : 31000) * (0.7 + rnd() * 0.6)), driverId: null, branchId: b.id, demo: true });
     }
   }
-  for (const u of users.filter((x) => x.role === "driver")) { const v = vozila.find((x) => x.branchId === u.branchId && !x.driverId) || vozila.find((x) => !x.driverId); if (v) { v.driverId = u.id; u.branchId = v.branchId; } }
+  const whBr = brRows.find((b) => b.kind === "skladiste") || brRows[0];
+  const dPlus = (days) => U.iso(U.addDays(U.fromISO(today), days));
+  // Dodaj 2 viljuškara u najmu (jedan ističe za 12 dana) + 1 vozilo na leasingu
+  vozila.push(
+    { id: "v-vilj-04", plate: "VILJ-04", type: "Viljuškar", make: "Jungheinrich", model: "EFG 216k", year: 2022, vin: "JH9120048812", fuel: "Električno", km: 2480, meterUnit: "h", ownership: "najam", leaseUntil: dPlus(12), leaseProvider: "Jungheinrich Najam d.o.o.", driverId: null, branchId: whBr.id, demo: true },
+    { id: "v-vilj-01", plate: "VILJ-01", type: "Viljuškar", make: "Linde", model: "E20 PH-02", year: 2023, vin: "LN8041193001", fuel: "Električno", km: 1620, meterUnit: "h", ownership: "najam", leaseUntil: dPlus(145), leaseProvider: "Linde Viličari d.o.o.", driverId: null, branchId: whBr.id, demo: true },
+  );
+  if (vozila[1]) { vozila[1].ownership = "leasing"; vozila[1].leaseUntil = dPlus(24); vozila[1].leaseProvider = "Porsche Leasing"; }
+  for (const u of users.filter((x) => x.role === "driver")) { const v = vozila.find((x) => x.branchId === u.branchId && !x.driverId && x.type !== "Viljuškar") || vozila.find((x) => !x.driverId && x.type !== "Viljuškar"); if (v) { v.driverId = u.id; u.branchId = v.branchId; } }
   for (const m of members) m.branch_id = users.find((u) => u.id === m.user_id).branchId;
   tenant.data.vozila = vozila;
   const names = ["rokovi", "servisi", "kilometraza", "troskovi", "kvarovi", "dokumenti", "nalozi", "rezervacije", "primopredaja", "stete", "vozacirokovi", "gume", "potrosnja", "kazne"];
@@ -55,7 +63,19 @@ export async function generate({ branches = null, logo = null, companyName = nul
   const vehicles = vozila.map((v) => ({ ...toRow("vozila", v, DEMO_CID), updated_at: at }));
   const ids = new Set(); const records = [];
   for (const [coll, list] of Object.entries(tenant.data)) if (coll !== "vozila") for (const r of list) { r.id ||= U.uid(coll.slice(0, 3)); if (!ids.has(r.id)) { ids.add(r.id); records.push({ ...toRow(coll, r, DEMO_CID), updated_at: at }); } }
-  const company = { id: DEMO_CID, name, city: "Zagreb", licence_code: null, trial_start: today, settings: { warnDays: 30, vehicleTypes: ["Dostavno", "Teretno", "Osobno"], ...(logo ? { logo, accent: "#3B6FD4" } : {}) }, disabled_modules: [], updated_at: at };
+  // Dodaj jedno neobično točenje za demonstraciju upozorenja u Pregledu i Kartonu vozila
+  const sampleVan = vozila.find((x) => x.type === "Dostavno") || vozila[0];
+  if (sampleVan) {
+    records.push({ ...toRow("troskovi", { id: "tr-anom-1", vehicleId: sampleVan.id, driverId: sampleVan.driverId, date: dPlus(-2), cat: "gorivo", liters: 108.5, amount: 168.18, km: sampleVan.km, station: "INA Jankomir", note: "INA Jankomir" }, DEMO_CID), updated_at: at });
+  }
+  const drvVeh = vozila.find((x) => x.driverId === DEMO_USERS.driver) || vozila[0];
+  const otherDrv = users.find((u) => u.role === "driver" && u.id !== DEMO_USERS.driver);
+  const otherVeh = vozila.find((x) => x.driverId === otherDrv?.id) || vozila[1];
+  records.push(
+    { ...toRow("zahtjevi", { id: "zh-demo-1", driverId: DEMO_USERS.driver, vehicleId: drvVeh?.id || null, from: DEMO_USERS.admin, stanje: "poslano", at, text: "Poslikaj vozilo izvana i iznutra prije tehničkog pregleda (Jankomir 25).", items: [{ t: "Vanjština vozila (oštećenja)", ok: null }, { t: "Unutrašnjost (čistoća)", ok: null }, { t: "Gume i svjetla", ok: null }, { t: "Dokumenti i oprema u vozilu", ok: null }], photos: [], note: "" }, DEMO_CID), updated_at: at },
+    { ...toRow("zahtjevi", { id: "zh-demo-2", driverId: otherDrv?.id || DEMO_USERS.driver, vehicleId: otherVeh?.id || null, from: DEMO_USERS.admin, stanje: "odgovoreno", at: dPlus(-1) + "T09:15:00Z", answeredAt: at, text: "Mjesečna provjera urednosti vozila i opreme.", items: [{ t: "Vanjština vozila (oštećenja)", ok: true }, { t: "Unutrašnjost (čistoća)", ok: true }, { t: "Gume i svjetla", ok: true }, { t: "Dokumenti i oprema u vozilu", ok: true }], photos: [U.demoPhoto("Provjera vozila · vanjština", 210)], note: "Sve uredno, gume provjerene." }, DEMO_CID), updated_at: at },
+  );
+  const company = { id: DEMO_CID, name, city: "Zagreb", licence_code: null, trial_start: today, settings: { warnDays: 30, vehicleTypes: ["Osobno", "Kombi", "Dostavno", "Kamion", "Teretno", "Viljuškar", "Radni stroj"], ...(logo ? { logo, accent: "#F59E0B" } : {}) }, disabled_modules: [], updated_at: at };
   return { company, members, branches: brRows, vehicles, records };
 }
 

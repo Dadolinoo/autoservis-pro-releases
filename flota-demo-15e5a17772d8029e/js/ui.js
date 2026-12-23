@@ -78,7 +78,12 @@ export function fieldHtml(f) {
   } else if (f.type === "file") {
     input = `<label class="photo-pick"><input type="file" name="${f.name}" data-file><span class="icon-tile">${icon("file-up", "icon-md")}</span><span class="grow"><b data-fname>Odaberi datoteku</b><br><span class="muted" style="font-size:13px">Sprema se naziv i veličina datoteke</span></span></label>`;
   } else {
-    input = `<input class="input" id="${id}" name="${f.name}" type="${f.type || "text"}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ""} ${f.min != null ? `min="${f.min}"` : ""} ${f.inputmode ? `inputmode="${f.inputmode}"` : ""} placeholder="${esc(f.placeholder || "")}" ${f.required ? "required" : ""} autocomplete="off">`;
+    const dlId = Array.isArray(f.suggestions) && f.suggestions.length ? `${id}-dl` : "";
+    const dlHtml = dlId ? `<datalist id="${dlId}">${f.suggestions.map((s) => {
+      const [val, lab] = Array.isArray(s) ? s : [s, ""];
+      return `<option value="${esc(val)}">${lab ? esc(lab) : ""}</option>`;
+    }).join("")}</datalist>` : "";
+    input = `<input class="input" id="${id}" name="${f.name}" type="${f.type || "text"}" value="${esc(v)}" ${dlId ? `list="${dlId}"` : ""} ${f.step ? `step="${f.step}"` : ""} ${f.min != null ? `min="${f.min}"` : ""} ${f.inputmode ? `inputmode="${f.inputmode}"` : ""} placeholder="${esc(f.placeholder || "")}" ${f.required ? "required" : ""} autocomplete="off">${dlHtml}`;
   }
   return `<div class="form-group ${f.full ? "full" : ""}"><label class="form-label" for="${id}">${esc(f.label)}${f.required ? " *" : ""}</label>${input}${f.help ? `<div class="form-help">${esc(f.help)}</div>` : ""}</div>`;
 }
@@ -91,7 +96,7 @@ function showFormError(root, text) {
   el.textContent = "⚠️ " + text;
 }
 /** Obrazac u modalu; onSubmit(values, photos) -> false ostavlja prozor otvorenim. */
-export function formModal({ title, fields, submitLabel = "Spremi", onSubmit, intro = "" }) {
+export function formModal({ title, fields, submitLabel = "Spremi", onSubmit, intro = "", onChange = null }) {
   const photos = {};
   const m = modal({
     title,
@@ -101,6 +106,8 @@ export function formModal({ title, fields, submitLabel = "Spremi", onSubmit, int
   const form = m.el.querySelector("form");
   m.el.addEventListener("change", async (e) => {
     const t = e.target;
+    // V1: obrazac može reagirati na promjenu polja (npr. valuta prati odabrano vozilo)
+    if (onChange && t.name) { try { onChange(t.name, t, form); } catch (err) { console.error("formModal onChange", err); } }
     if (t.matches("[data-photo]") && t.files[0]) {
       const { shrinkImage } = await import("./util.js");
       photos[t.name] = await shrinkImage(t.files[0]);

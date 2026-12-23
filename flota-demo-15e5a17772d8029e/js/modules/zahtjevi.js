@@ -7,7 +7,7 @@ import * as db from "../db.js";
 import potvrde from "./potvrde.js";
 import { modal, toast, galleries, galleryHtml } from "../ui.js";
 
-const ST = { poslano: ["Čeka", "expiring"], odgovoreno: ["Odgovoreno – za pregled", "expiring"], prihvaceno: ["Riješeno", "active"], vraceno: ["Vraćeno", "expired"] };
+const ST = { poslano: ["Čeka", "expiring"], u_tijeku: ["Prihvaćeno – u tijeku", "expiring"], odgovoreno: ["Odgovoreno – za pregled", "expiring"], prihvaceno: ["Riješeno", "active"], vraceno: ["Vraćeno", "expired"] };
 export const DEFAULT_ITEMS = ["Vanjština vozila (oštećenja)", "Unutrašnjost (čistoća)", "Gume i svjetla", "Dokumenti i oprema u vozilu"];
 const badge = (z) => { const [l, c] = ST[z.stanje] || ["—", ""]; return '<span class="badge ' + c + '">' + esc(l) + '</span>'; };
 const canSend = (ctx) => store.isUprava || ctx.canDo("zahtjevi", "unos");
@@ -48,7 +48,7 @@ function driverServiceAlerts(ctx) {
 function renderDriver(ctx, taskId) {
   const mine = (potvrde.driverCards ? potvrde.driverCards(ctx) : []).join(""); // vraćeni unosi s razlogom i „Ispravi” (ranije na početnoj vozača)
   const zs = focusTask(requests().filter((z) => z.driverId === store.user.id), taskId);
-  const card = (z) => { const open = z.stanje === "poslano" || z.stanje === "vraceno";
+  const card = (z) => { const open = z.stanje === "poslano" || z.stanje === "u_tijeku" || z.stanje === "vraceno";
     return '<div class="card zh-card" data-id="' + esc(z.id) + '"' + (z.id === taskId ? ' data-task-target tabindex="-1"' : '') + ' style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>' + (z.vehicleId ? esc(ctx.vehicleLabel(z.vehicleId)) : "Zahtjev") + '</h3>' + badge(z) + '</div><div class="sec">' + esc(z.text) + '</div>' +
       (z.stanje === "vraceno" && z.razlog ? '<div class="sec" style="color:var(--danger)"><b>Vraćeno:</b> ' + esc(z.razlog) + '</div>' : "") +
       (open ? itemsHtml(z, true) + galleryHtml("zh-" + z.id, { max: 6, label: "Slikaj vozilo" }) + '<div class="form-group" style="margin-top:8px"><label class="form-label" for="zh-note-' + esc(z.id) + '">Napomena</label><input class="input" id="zh-note-' + esc(z.id) + '" maxlength="500"></div><button class="btn btn-primary btn-block" data-act="zh-answer" data-id="' + esc(z.id) + '">' + icon("check") + ' Pošalji odgovor</button>'

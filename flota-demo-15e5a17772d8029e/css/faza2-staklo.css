@@ -1,0 +1,1959 @@
+/* ==========================================================================
+   DH-Logix Flota — Faza 2 „Staklo” (Korak 1: teme, tokeni, školjka bez bočne trake,
+   donji plutajući Liquid Glass izbornik + odvojeni „+”, zaključan mobilni viewport).
+   Bez aurore, bez roze/ljubičaste, bez animacija iz Koraka 6.
+   ========================================================================== */
+
+/* ---------- 1. ZAKLJUČAN MOBILNI VIEWPORT & ZABRANA BOČNOG POMAKA ---------- */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
+}
+
+input,
+textarea,
+select {
+  touch-action: auto;
+}
+
+/* ---------- 2. TOKENI: SVIJETLA TEMA (ZADANA PRI PRVOM OTVARANJU) ---------- */
+:root,
+html[data-theme="svijetla"] {
+  color-scheme: light;
+
+  --bg-app: #EEF4FB;
+  --bg-window: #FFFFFF;
+  --bg-surface: rgba(255, 255, 255, 0.78);
+  --bg-subtle: #F3F7FC;
+  --bg-input: rgba(255, 255, 255, 0.90);
+  --bg-elevated: rgba(255, 255, 255, 0.92);
+  --bg-modal: #FFFFFF;
+
+  --card-bg: rgba(255, 255, 255, 0.78);
+  --card-bg-solid: #FFFFFF;
+  --card-hover-bg: rgba(255, 255, 255, 0.92);
+  --card-gradient: none;
+
+  --f2-body-bg: linear-gradient(155deg, #E8F1FB 0%, #F4F8FD 48%, #E4F3F7 100%);
+  --f2-glass-bg: rgba(255, 255, 255, 0.78);
+  --f2-glass-strong: rgba(255, 255, 255, 0.88);
+  --f2-glass-border: rgba(255, 255, 255, 0.92);
+  --f2-glass-outline: rgba(15, 27, 51, 0.08);
+  --f2-glass-shadow: 0 1px 2px rgba(15, 27, 51, 0.04), 0 10px 28px rgba(15, 35, 70, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --f2-dock-shadow: 0 10px 32px rgba(15, 35, 70, 0.14), 0 2px 6px rgba(15, 27, 51, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-accent: #1D4ED8;
+  --text-on-primary: #FFFFFF;
+  --text: var(--text-primary);
+
+  --border-default: rgba(148, 163, 184, 0.28);
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-card: rgba(203, 213, 225, 0.72);
+  --border-hover: rgba(37, 99, 235, 0.45);
+  --border-focus: #2563EB;
+  --table-border: rgba(148, 163, 184, 0.22);
+  --surface: var(--card-bg-solid);
+  --surface-2: var(--bg-subtle);
+  --border: var(--border-card);
+
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-pressed: #1E40AF;
+  --primary-soft: rgba(37, 99, 235, 0.12);
+  --primary-border: rgba(37, 99, 235, 0.34);
+
+  --btn-primary-bg: #2563EB;
+  --btn-primary-hover: #1D4ED8;
+  --btn-primary-pressed: #1E40AF;
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-border: #1D4ED8;
+  --btn-primary-shadow: 0 6px 16px rgba(37, 99, 235, 0.26);
+
+  --f2-active-bg: #2563EB;
+  --f2-online-bg: #147536;
+  --f2-online-fg: #FFFFFF;
+  --f2-online-dot: #86EFAC;
+  --f2-pending-bg: #9A4705;
+  --f2-err-bg: #B91C1C;
+  --f2-offline-bg: #475569;
+
+  --glass-blur: 16px;
+}
+
+/* ---------- 3. TOKENI: TAMNA TEMA (KRALJEVSKO PLAVA IZ aurora-tokens.css) ---------- */
+html[data-theme="tamna"] {
+  color-scheme: dark;
+
+  --bg-app: #080F20;
+  --bg-window: #0B1426;
+  --bg-surface: #101B30;
+  --bg-subtle: #0D1729;
+  --bg-input: #0D1729;
+  --bg-elevated: #18253D;
+  --bg-modal: #111D32;
+
+  --card-bg: rgba(20, 33, 59, 0.80);
+  --card-bg-solid: #14213B;
+  --card-hover-bg: rgba(27, 44, 73, 0.92);
+  --card-gradient: none;
+
+  --f2-body-bg: linear-gradient(155deg, #080F20 0%, #0B1426 52%, #080F20 100%);
+  --f2-glass-bg: rgba(20, 33, 59, 0.78);
+  --f2-glass-strong: rgba(16, 27, 48, 0.90);
+  --f2-glass-border: rgba(96, 165, 250, 0.22);
+  --f2-glass-outline: rgba(96, 165, 250, 0.22);
+  --f2-glass-shadow: 0 8px 28px rgba(2, 6, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --f2-dock-shadow: 0 14px 36px rgba(2, 6, 20, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  --text-primary: #F1F5F9;
+  --text-secondary: #B0BED4;
+  --text-muted: #94A3B8;
+  --text-accent: #60A5FA;
+  --text-on-primary: #FFFFFF;
+  --text: var(--text-primary);
+
+  --border-default: rgba(148, 163, 184, 0.16);
+  --border-subtle: rgba(148, 163, 184, 0.09);
+  --border-card: rgba(96, 165, 250, 0.22);
+  --border-hover: rgba(96, 165, 250, 0.45);
+  --border-focus: #60A5FA;
+  --table-border: rgba(148, 163, 184, 0.15);
+  --surface: var(--card-bg-solid);
+  --surface-2: var(--bg-subtle);
+  --border: var(--border-card);
+
+  --primary: #3B82F6;
+  --primary-hover: #60A5FA;
+  --primary-pressed: #2563EB;
+  --primary-soft: rgba(59, 130, 246, 0.14);
+  --primary-border: rgba(59, 130, 246, 0.35);
+
+  --btn-primary-bg: #2563EB;
+  --btn-primary-hover: #3B82F6;
+  --btn-primary-pressed: #1D4ED8;
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-border: rgba(96, 165, 250, 0.45);
+  --btn-primary-shadow: 0 6px 18px rgba(37, 99, 235, 0.34);
+
+  --f2-active-bg: #2563EB;
+  --f2-online-bg: #0B7A40;
+  --f2-online-fg: #FFFFFF;
+  --f2-online-dot: #86EFAC;
+  --f2-pending-bg: #9A4705;
+  --f2-err-bg: #B91C1C;
+  --f2-offline-bg: #334155;
+
+  --glass-blur: 16px;
+}
+
+/* ---------- 4. POZADINA I ŠKOLJKA BEZ BOČNE TRAKE ---------- */
+body {
+  background: var(--f2-body-bg);
+  background-color: var(--bg-app);
+  background-attachment: fixed;
+  color: var(--text-primary);
+}
+
+.app,
+.app-shell,
+.main-content,
+.page,
+.demo-banner {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.app-shell {
+  display: block;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  min-height: 100dvh;
+}
+
+.sidebar {
+  display: none !important;
+}
+
+.main-content {
+  width: 100%;
+  min-height: 100dvh;
+  padding: 0;
+  background: transparent;
+}
+
+.page {
+  padding: 8px 24px calc(104px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-footer {
+  padding: 12px 24px calc(102px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Kartice: Liquid Glass površina bez skupog blur-a na skrolanim listama (blur ostaje samo na docku, modalima i „+” izborniku) */
+.card,
+.stat-card,
+.tile,
+.kpi-card,
+.panel-card,
+.sp-card,
+.cal-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--f2-glass-shadow);
+  border-radius: 18px;
+}
+
+/* ---------- 5. ZAGLAVLJE (TOPBAR) ---------- */
+.topbar.f2-topbar {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 18px 24px 14px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  height: auto !important;
+  min-height: 0;
+}
+
+.f2-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.f2-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--f2-glass-strong);
+  border: 1px solid var(--border-card);
+  flex-shrink: 0;
+}
+
+.f2-brand-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.f2-topbar-titles {
+  min-width: 0;
+}
+
+.f2-kicker {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f2-topbar .topbar-title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f2-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tražilica u gornjoj traci */
+.f2-topbar .cmdk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 40px;
+  min-width: 196px;
+  max-width: 260px;
+  padding: 0 12px 0 13px;
+  border-radius: 999px;
+  background: var(--f2-glass-bg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--f2-glass-shadow);
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.f2-topbar .cmdk-btn:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.f2-topbar .cmdk-kbd {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+}
+
+/* Država / Poslovnica */
+.f2-topbar .drz-btn,
+.f2-topbar .branch-pick {
+  height: 40px;
+  border-radius: 999px;
+  background: var(--f2-glass-bg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--f2-glass-shadow);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 13px;
+  max-width: 100%;
+}
+
+/* Prekidač teme ☀️ | 🌙 */
+.f2-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--f2-glass-bg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--f2-glass-shadow);
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.f2-theme-toggle:hover {
+  border-color: var(--border-hover);
+}
+
+.f2-theme-seg {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.f2-theme-seg.on {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+html[data-theme="svijetla"] .f2-theme-seg.on {
+  background: #FFFFFF;
+  color: #D97706;
+  box-shadow: 0 1px 4px rgba(15, 27, 51, 0.12);
+}
+
+html[data-theme="tamna"] .f2-theme-seg.on {
+  background: rgba(59, 130, 246, 0.24);
+  color: #93C5FD;
+}
+
+/* Online / sinkronizirano pilula */
+.f2-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--f2-online-bg);
+  color: var(--f2-online-fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(15, 138, 75, 0.28);
+}
+
+.f2-status-pill.pending {
+  background: var(--f2-pending-bg);
+  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.28);
+}
+
+.f2-status-pill.off {
+  background: var(--f2-offline-bg);
+  box-shadow: none;
+}
+
+.f2-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--f2-online-dot);
+  flex-shrink: 0;
+}
+
+.f2-status-pill.off .f2-status-dot {
+  background: #CBD5E1;
+}
+
+/* Pomoćni gumbi (obavijesti, zvuk, postavke, odjava) */
+.f2-topbar .icon-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--f2-glass-bg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--f2-glass-shadow);
+  color: var(--text-secondary);
+}
+
+.f2-topbar .icon-button:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+/* ---------- 6. DONJI PLUTAJUĆI LIQUID GLASS IZBORNIK + ODVOJENI „+” ---------- */
+.f2-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+
+.f2-dock-pill.bottom-nav {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: static;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--f2-glass-strong);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--f2-dock-shadow);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.f2-dock-pill.bottom-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.f2-dock-pill .bn-item {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.f2-dock-pill .bn-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.f2-dock-pill .bn-item:hover {
+  color: var(--text-primary);
+  background: var(--primary-soft);
+}
+
+.f2-dock-pill .bn-item.on,
+.f2-dock-pill .bn-item.on:hover {
+  background: var(--f2-active-bg);
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.34);
+}
+.f2-dock-pill .bn-item.on svg,
+.f2-dock-pill .bn-item.on span:not(.badge-count) {
+  color: #FFFFFF !important;
+}
+
+.f2-dock-pill .bn-item .badge-count {
+  position: static;
+  margin-left: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  line-height: 18px;
+  border-radius: 999px;
+}
+
+.f2-dock-pill .bn-item.on .badge-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+/* Na desktopu skrivamo duplikat „Više” koji je samo za mobitel, a prikazujemo desktop stavke */
+.f2-dock-pill .bn-mobile-only {
+  display: none;
+}
+
+/* Odvojeni okrugli gumb „+” */
+.f2-dock-plus {
+  pointer-events: auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--border-card);
+  background: var(--f2-glass-strong);
+  color: var(--text-primary);
+  box-shadow: var(--f2-dock-shadow);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.f2-dock-plus:hover {
+  border-color: var(--border-hover);
+  color: var(--primary);
+}
+
+.f2-dock-plus svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- 7. MOBILNI PRIKAZ (< 768px, UKLJUČUJUĆI iPhone 390×844) ---------- */
+@media (max-width: 767px) {
+  .topbar.f2-topbar {
+    padding: 12px 14px 10px;
+    gap: 8px;
+  }
+
+  .f2-topbar-left {
+    flex: 1 1 100%;
+  }
+
+  .f2-topbar .topbar-title {
+    font-size: 20px;
+  }
+
+  .f2-topbar-right {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .f2-topbar .cmdk-btn {
+    min-width: 0;
+    width: 38px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .f2-topbar .cmdk-txt,
+  .f2-topbar .cmdk-kbd {
+    display: none;
+  }
+
+  .f2-topbar .drz-btn,
+  .f2-topbar .branch-pick {
+    height: 36px;
+    font-size: 12px;
+    padding: 0 10px;
+    max-width: 155px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .f2-theme-toggle {
+    height: 36px;
+    padding: 3px;
+  }
+
+  .f2-theme-seg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .f2-status-pill {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .f2-status-extra {
+    display: none;
+  }
+
+  .f2-topbar .icon-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .page {
+    padding: 6px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-footer {
+    padding: 10px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .f2-dock {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    max-width: calc(100vw - 20px);
+    gap: 8px;
+    justify-content: space-between;
+  }
+
+  .f2-dock-pill.bottom-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 4px;
+    overflow: visible;
+  }
+
+  .f2-dock-pill .bn-desktop-only {
+    display: none;
+  }
+
+  .f2-dock-pill .bn-mobile-only {
+    display: inline-flex;
+  }
+
+  .f2-dock-pill .bn-item {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 2px;
+    font-size: 10.5px;
+    border-radius: 18px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .f2-dock-pill .bn-item span:not(.badge-count) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .f2-dock-pill .bn-item svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .f2-dock-pill .bn-item .badge-count {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    margin: 0;
+    min-width: 15px;
+    height: 15px;
+    font-size: 9.5px;
+    line-height: 15px;
+    padding: 0 3px;
+  }
+
+  .f2-dock-plus {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+/* ---------- 8. DOSTUPNOST: prefers-reduced-transparency ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .stat-card,
+  .tile,
+  .kpi-card,
+  .panel-card,
+  .sp-card,
+  .cal-card,
+  .branch-card,
+  .drv-mgr-side,
+  .inbox-detail,
+  .modal,
+  .modal.plus-modal,
+  .modal.cmdk-modal,
+  .f2-dock-pill.bottom-nav,
+  .f2-dock-plus,
+  .f2-topbar .cmdk-btn,
+  .f2-topbar .drz-btn,
+  .f2-topbar .branch-pick,
+  .f2-theme-toggle,
+  .f2-topbar .icon-button {
+    background: var(--card-bg-solid) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+/* ==========================================================================
+   KORAK 2: NOVI PREGLED (3-redni Liquid Glass raspored bez animacija Koraka 6)
+   ========================================================================== */
+.f2-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.f2-dash-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.f2-card {
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.f2-card-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.f2-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.f2-card-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--primary-soft);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.f2-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.f2-card-foot a,
+.f2-sec-link {
+  color: var(--text-accent);
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.f2-card-foot a:hover,
+.f2-sec-link:hover {
+  text-decoration: underline;
+}
+
+/* Prsten Stanje flote */
+.f2-donut-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 1;
+}
+
+.f2-donut-svg {
+  width: 136px;
+  height: 136px;
+  flex-shrink: 0;
+}
+
+.f2-donut-track {
+  stroke: var(--border-default);
+}
+
+.f2-donut-big {
+  font-size: 28px;
+  font-weight: 700;
+  fill: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.f2-donut-of {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--text-muted);
+}
+
+.f2-donut-sub {
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--text-secondary);
+}
+
+.f2-donut-leg {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+
+.f2-donut-leg li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.f2-donut-leg li b {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.f2-donut-leg i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Poslovnice na karti + prekidač Karta | Tablica */
+.f2-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.f2-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.f2-seg-btn.on {
+  background: var(--f2-active-bg);
+  color: #FFFFFF;
+}
+
+.f2-map-body {
+  flex: 1;
+  min-height: 158px;
+  display: flex;
+  flex-direction: column;
+}
+
+.f2-map-card .rm-wrap {
+  padding: 0;
+  gap: 6px;
+}
+
+.f2-map-card .rm-svg {
+  border-radius: 14px;
+  max-height: 162px;
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+}
+
+.f2-map-card .rm-lg,
+.f2-map-card .rm-lg2 {
+  display: none;
+}
+
+/* Svijetla i tamna paleta SVG karte */
+html[data-theme="svijetla"] .rm-svg {
+  background: #E8F1FB;
+}
+html[data-theme="svijetla"] .rm-svg .oth {
+  fill: #DCE7F5;
+  stroke: #C2D3E9;
+}
+html[data-theme="svijetla"] .rm-svg .our {
+  fill: #C7DBF2;
+  stroke: #8FB2DC;
+}
+html[data-theme="svijetla"] .rm-svg .our.has-v {
+  fill: #B3CEEE;
+}
+html[data-theme="svijetla"] .rm-svg .our.is-active {
+  fill: rgba(37, 99, 235, 0.25);
+  stroke: #2563EB;
+}
+html[data-theme="svijetla"] .rm-svg .rm-lab {
+  fill: rgba(30, 41, 59, 0.45);
+}
+html[data-theme="svijetla"] .rm-svg .rm-pin {
+  stroke: #FFFFFF;
+}
+html[data-theme="svijetla"] .rm-svg .rm-city {
+  fill: #0F172A;
+  stroke: #E8F1FB;
+}
+
+html[data-theme="tamna"] .rm-svg {
+  background: #0B1426;
+}
+html[data-theme="tamna"] .rm-svg .oth {
+  fill: #111D34;
+  stroke: #1E3254;
+}
+html[data-theme="tamna"] .rm-svg .our {
+  fill: #172848;
+  stroke: #33558C;
+}
+html[data-theme="tamna"] .rm-svg .our.has-v {
+  fill: #1D3560;
+}
+html[data-theme="tamna"] .rm-svg .our.is-active {
+  fill: rgba(59, 130, 246, 0.30);
+  stroke: #60A5FA;
+}
+
+/* Tablica poslovnica unutar kartice */
+.f2-br-table-wrap {
+  overflow-x: auto;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.f2-br-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.f2-br-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.f2-br-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.f2-br-table td a {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.f2-br-table td a:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.f2-br-table td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.f2-cc-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--primary-soft);
+  color: var(--text-accent);
+}
+
+.f2-st-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.f2-st-pill.ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.f2-st-pill.warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+/* Gorivo — 12 mjeseci SVG graf */
+.f2-fuel-kpi {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.f2-fuel-num {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.f2-fuel-delta {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.f2-fuel-delta.ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.f2-fuel-delta.warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.f2-fuel-delta.neu {
+  background: var(--primary-soft);
+  color: var(--text-secondary);
+}
+
+.f2-fuel-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.f2-fuel-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.f2-fuel-line {
+  stroke: var(--primary);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.f2-fuel-dot {
+  fill: var(--primary);
+  stroke: var(--card-bg-solid);
+  stroke-width: 1.5;
+}
+
+.f2-fuel-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--text-muted);
+}
+
+/* Srednji red — Hitno / Treba reagirati */
+.f2-dash-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.f2-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.f2-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.f2-sec-title h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.f2-sec-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.f2-sec-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.f2-more-pill {
+  border: 1px solid var(--border-card);
+  background: var(--f2-glass-bg);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.f2-more-pill:hover {
+  border-color: var(--border-hover);
+  color: var(--text-accent);
+}
+
+.f2-urgent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.f2-urgent-card {
+  gap: 6px;
+}
+
+.f2-urgent-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.f2-urgent-card.tone-danger .f2-urgent-kicker {
+  color: var(--danger);
+}
+
+.f2-urgent-card.tone-warn .f2-urgent-kicker {
+  color: var(--warning);
+}
+
+.f2-u-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.f2-urgent-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.f2-urgent-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.f2-urgent-act {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.f2-urgent-empty {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* Donji red — Vozila & Sljedeći rokovi */
+.f2-dash-bot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.f2-veh-list,
+.f2-dl-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.f2-veh-row,
+.f2-dl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.f2-veh-row:last-child,
+.f2-dl-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.f2-veh-row:hover,
+.f2-dl-row:hover {
+  background: var(--primary-soft);
+  border-radius: 10px;
+}
+
+.f2-veh-plate {
+  flex-shrink: 0;
+}
+
+.f2-veh-main,
+.f2-dl-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.f2-veh-main b,
+.f2-dl-main b {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f2-veh-main small,
+.f2-dl-main small {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f2-veh-km {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.f2-veh-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.f2-veh-st i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.f2-dl-date {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.05;
+}
+
+.f2-dl-date b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.f2-dl-date small {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.f2-dl-rem {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.f2-dl-rem.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.f2-dl-rem.warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.f2-dl-rem.neu {
+  background: var(--primary-soft);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1080px) {
+  .f2-dash-top,
+  .f2-urgent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .f2-dash-top,
+  .f2-urgent-grid,
+  .f2-dash-bot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .f2-card {
+    padding: 15px 16px;
+    border-radius: 18px;
+  }
+
+  .f2-donut-body {
+    gap: 12px;
+  }
+
+  .f2-donut-svg {
+    width: 118px;
+    height: 118px;
+  }
+
+  .f2-veh-km {
+    display: none;
+  }
+}
+
+/* F2-7: status pill za odbijene izmjene / grešku sinkronizacije */
+.f2-status-pill.err {
+  background: var(--f2-err-bg);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(185, 28, 28, 0.30);
+  cursor: pointer;
+}
+.f2-status-pill.err .f2-status-dot {
+  background: #FCA5A5;
+}
+
+/* F2-4: neutralna kartica bez prava na troškove */
+.f2-restricted-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* F2-5: brojčani markeri na SVG karti + odvojena oznaka za neraspoređena vozila */
+.rm-svg .rm-pin-bg {
+  fill: var(--card-bg-solid);
+}
+.rm-svg .rm-num {
+  font: 700 12px/1 var(--font-family, "Inter", sans-serif);
+  fill: var(--text-primary);
+  pointer-events: none;
+}
+.rm-unassigned {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.rm-unassigned b {
+  color: var(--text-primary);
+}
+
+/* F2-9 + Korak 4: čist bijeli neprozirni ispis bez sjena, blur-a i donjeg izbornika */
+/* F2-12: vizualno isticanje odabranog rezultata iz globalne pretrage */
+.f2-focus-hit {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: -2px;
+  background: var(--primary-soft) !important;
+}
+
+@media print {
+  :root,
+  html,
+  html[data-theme],
+  html[data-theme="tamna"],
+  html[data-theme="svijetla"] {
+    --bg-window: #FFFFFF !important;
+    --bg-canvas: #FFFFFF !important;
+    --bg-surface: #FFFFFF !important;
+    --bg-card: #FFFFFF !important;
+    --bg-subtle: #F8FAFC !important;
+    --bg-input: #FFFFFF !important;
+    --text-primary: #0F172A !important;
+    --text-secondary: #1E293B !important;
+    --text-muted: #334155 !important;
+    --border-card: #CBD5E1 !important;
+    --border-default: #CBD5E1 !important;
+    --border-subtle: #E2E8F0 !important;
+  }
+  html,
+  body,
+  .page,
+  .page-title,
+  .page-description,
+  h1, h2, h3, h4,
+  .stat-number,
+  .stat-label,
+  .stat-sub,
+  .big-n,
+  .big-n span,
+  .kv dt,
+  .kv dd,
+  .list-item .t,
+  .list-item .s,
+  .data-table th,
+  .data-table td,
+  .f2-card-title,
+  .muted,
+  .sec {
+    color: #0F172A !important;
+  }
+  html,
+  body {
+    background: #FFFFFF !important;
+  }
+  .f2-dock,
+  .f2-dock-pill,
+  .f2-dock-plus,
+  .modal-overlay {
+    display: none !important;
+  }
+  .card,
+  .stat-card,
+  .sp-card,
+  .cal-card,
+  .panel-card,
+  .tile,
+  .kpi-card {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+/* Korak 3: brza pretraga na svim listama, proširena globalna pretraga i mobilni Vozači (390×844) */
+.f2-toolbar-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.f2-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 440px;
+}
+
+.f2-search-box.f2-cmdk-search {
+  max-width: none;
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.f2-search-ic {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.f2-search-inp {
+  width: 100%;
+  min-width: 0;
+  padding-left: 36px !important;
+  padding-right: 34px !important;
+  border-radius: 12px;
+}
+
+.f2-search-inp::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.f2-search-clr {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-soft, rgba(148, 163, 184, 0.22));
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.f2-search-clr:hover {
+  background: var(--border-strong, rgba(148, 163, 184, 0.36));
+  color: var(--text-primary);
+}
+
+.cmdk-group + .cmdk-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.cmdk-group-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.cmdk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .f2-search-box {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .drv-mgr-table.cards-m {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed;
+  }
+
+  .drv-mgr-table.cards-m thead {
+    display: none;
+  }
+
+  .drv-mgr-table.cards-m tbody,
+  .drv-mgr-table.cards-m tr {
+    display: block;
+    width: 100%;
+  }
+
+  .drv-mgr-table.cards-m tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    box-sizing: border-box;
+  }
+
+  .drv-mgr-table.cards-m td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0 !important;
+    border: 0 !important;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+  }
+
+  .drv-mgr-table.cards-m td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .drv-mgr-table.cards-m td:first-child::before {
+    display: none;
+  }
+
+  .drv-mgr-table.cards-m td.drv-chev-cell {
+    display: none;
+  }
+
+  .drv-mgr-table.cards-m .status-chip,
+  .drv-mgr-table.cards-m .badge {
+    max-width: 100%;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+/* ==========================================================================
+   KORAK 4: UJEDNAČENI LIQUID GLASS ZA SVE OSTALE KARTICE, TABLICE, MODALE I OBRASCE
+   (bez animacija Koraka 6; blur samo na docku, modalima i „+” izborniku)
+   ========================================================================== */
+
+/* Filter pilule i segmentirani tabovi — jedinstveni zaobljeni izgled i AA kontrast >= 4.5:1 */
+.chip {
+  background: var(--f2-glass-bg);
+  border: 1px solid var(--border-card);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 6px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+html[data-theme="tamna"] .chip {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.chip:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.chip.on,
+.seg-tab.on,
+.cal-seg-btn.on,
+.cal-free-btn.on {
+  background: var(--f2-active-bg) !important;
+  border-color: var(--f2-active-bg) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+.chip.on b,
+.seg-tab.on .seg-cnt {
+  color: #FFFFFF !important;
+}
+
+.seg-tabs {
+  background: var(--f2-glass-bg);
+  border: 1px solid var(--border-card);
+  border-radius: 14px;
+  padding: 4px;
+  box-shadow: var(--f2-glass-shadow);
+}
+
+.seg-tab {
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+/* Tablice u svim modulima (Vozila, Gorivo, Putni nalozi, Vozači, Rokovi, Servisi) */
+.data-table thead th {
+  color: var(--text-secondary);
+  font-weight: 700;
+  border-bottom: 1px solid var(--table-border);
+  background: var(--bg-subtle);
+}
+
+.data-table tbody td {
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--table-border);
+}
+
+.data-table tbody tr.clickable:hover,
+.data-table tbody tr:hover {
+  background: var(--primary-soft);
+}
+
+.data-table tbody tr.row-selected {
+  background: var(--primary-soft);
+}
+
+/* Sekundarni gumbi i obrasci */
+.btn-secondary {
+  background: var(--f2-glass-strong);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+html[data-theme="tamna"] .btn-secondary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.btn-secondary:hover {
+  border-color: var(--border-hover);
+  background: var(--card-hover-bg);
+}
+
+.input,
+.select,
+.textarea {
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  min-height: 42px;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+}
+
+html[data-theme="tamna"] .input:focus,
+html[data-theme="tamna"] .select:focus,
+html[data-theme="tamna"] .textarea:focus {
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.28);
+}
+
+/* Modali, „+” brzi izbornik i globalna pretraga — pravi zamućeni Liquid Glass */
+.modal-overlay {
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-theme="tamna"] .modal-overlay {
+  background: rgba(4, 9, 22, 0.68);
+}
+
+.modal,
+.modal.plus-modal,
+.modal.cmdk-modal {
+  background: var(--f2-glass-strong) !important;
+  border: 1px solid var(--border-card);
+  border-radius: 22px;
+  box-shadow: var(--f2-dock-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(135%);
+  color: var(--text-primary);
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 16px 20px;
+}
+
+.modal-footer {
+  border-top: 1px solid var(--border-subtle);
+  padding: 14px 20px;
+}
+
+.modal-close,
+.modal-header [data-close] {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-close:hover,
+.modal-header [data-close]:hover {
+  border-color: var(--border-hover);
+  background: var(--primary-soft);
+}
+
+.plus-item {
+  background: var(--card-bg);
+  border: 1px solid var(--border-card);
+  border-radius: 14px;
+  color: var(--text-primary);
+}
+
+.plus-item:hover,
+.plus-item.active {
+  border-color: var(--border-focus);
+  background: var(--primary-soft);
+}
+
+.plus-item small {
+  color: var(--text-secondary);
+}
+
+/* Zadaci i kvarovi dvodijelni pregled */
+.inbox-row {
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.inbox-row.active {
+  background: var(--primary-soft);
+}
+
+.inbox-row-text {
+  color: var(--text-secondary);
+}
+
+/* Kalendar zaglavlje i ćelije */
+.cal-head {
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--table-border);
+  color: var(--text-secondary);
+}
+
+.cal-row {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Mobilni dodirni ciljevi (>= 42–44px) i modali bez horizontalnog preljeva na 390×844 */
+@media (max-width: 720px) {
+  .input,
+  .select,
+  .textarea,
+  .btn,
+  .chip {
+    min-height: 42px;
+  }
+
+  .modal-close,
+  .modal-header [data-close] {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .modal,
+  .modal.plus-modal,
+  .modal.cmdk-modal {
+    width: 100% !important;
+    max-width: calc(100vw - 24px) !important;
+    border-radius: 20px;
+    box-sizing: border-box;
+  }
+
+  .plus-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

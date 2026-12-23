@@ -50,7 +50,7 @@ function current(ctx) {
   const b = branch ?? currentBranch(ctx);
   const allowed = scopeVehicles(ctx, "");
   const vs = b ? allowed.filter((v) => v.branchId === b) : allowed;
-  const rep = monthlyReport(d, { month: m, vehicles: vs, branches: store.raw("poslovnice"), today: todayISO() });
+  const rep = monthlyReport(d, { month: m, vehicles: vs, branches: store.raw("poslovnice"), today: todayISO(), defaultCountry: store.tenant?.settings?.country || "HR" });
   return { d, m, b, rep, branchName: b ? ctx.branchName(b) : "Sve poslovnice" };
 }
 const eur = (x) => (Number.isFinite(x) ? fmtEur(x) : "—");
@@ -74,8 +74,10 @@ function render(ctx) {
     <div class="card"><div class="muted">Gorivo</div><div class="stat-number">${fmtNum(rep.liters, 1)} <small>l</small></div><div class="gi-note">${eur(rep.totals.gorivo || 0)}</div></div>
   </div>
   ${rep.unassigned > 0 && !b ? `<p class="gi-note">Troškovi bez vozila (${eur(rep.unassigned)}) nisu uključeni.</p>` : ""}
+  ${((rep.estimatedCount || 0) + (rep.fallbackCount || 0)) > 0 ? `<p class="gi-note">${esc(ctx.t?.("report.rateNote", { count: (rep.estimatedCount || 0) + (rep.fallbackCount || 0) }) || ("Dio troškova preračunat je po ranijem ili procijenjenom tečaju (" + ((rep.estimatedCount || 0) + (rep.fallbackCount || 0)) + ")."))}</p>` : ""}
   <div class="grid-2" style="margin-bottom:var(--card-gap)"><div class="card card-flush mi-section"><div class="card-head" style="padding:12px 16px 0"><h3>Po kategoriji</h3></div><div class="table-scroll"><table class="data-table cards-m" id="mi-cats"><thead><tr><th>Kategorija</th><th class="numeric">Iznos</th><th class="numeric">Udio</th></tr></thead><tbody>${catRows}<tr><td class="main"><b>Ukupno</b></td><td class="numeric"><b>${eur(rep.total)}</b></td><td class="numeric"></td></tr></tbody></table></div></div>
   <div class="card card-flush mi-section"><div class="card-head" style="padding:12px 16px 0"><h3>Po poslovnici</h3></div><div class="table-scroll"><table class="data-table cards-m" id="mi-branches"><thead><tr><th>Poslovnica</th><th class="numeric">Vozila</th><th class="numeric">Ukupno</th><th class="numeric">Km</th><th class="numeric">€/km</th></tr></thead><tbody>${rep.perBranch.map((x) => `<tr><td class="main">${esc(x.name)}</td><td class="numeric" data-l="Vozila">${x.vehicles}</td><td class="numeric" data-l="Ukupno">${eur(x.total)}</td><td class="numeric" data-l="Km">${x.km > 0 ? fmtNum(Math.round(x.km)) : "—"}</td><td class="numeric" data-l="€/km">${Number.isFinite(x.perKm) ? fmtNum(x.perKm, 3) : "—"}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Nema podataka.</td></tr>`}</tbody></table></div></div></div>
+  ${(rep.perCountry || []).length > 1 ? `<div class="card card-flush mi-section" style="margin-bottom:var(--card-gap)"><div class="card-head" style="padding:12px 16px 0"><h3>${esc(ctx.t?.("report.byCountry") || "Po državi")}</h3></div><div class="table-scroll"><table class="data-table cards-m" id="mi-countries"><thead><tr><th>${esc(ctx.t?.("report.country") || "Država")}</th><th class="numeric">${esc(ctx.t?.("report.vehicles") || "Vozila")}</th><th class="numeric">${esc(ctx.t?.("report.total") || "Ukupno")}</th><th class="numeric">Km</th><th class="numeric">€/km</th></tr></thead><tbody>${rep.perCountry.map((x) => `<tr><td class="main">${esc(x.country)}</td><td class="numeric" data-l="Vozila">${x.vehicles}</td><td class="numeric" data-l="Ukupno">${eur(x.total)}</td><td class="numeric" data-l="Km">${x.km > 0 ? fmtNum(Math.round(x.km)) : "—"}</td><td class="numeric" data-l="€/km">${Number.isFinite(x.perKm) ? fmtNum(x.perKm, 3) : "—"}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
   <div class="card card-flush mi-section"><div class="card-head" style="padding:12px 16px 0"><h3>Po vozilu</h3></div><div class="table-scroll"><table class="data-table cards-m" id="mi-vehicles"><thead><tr><th>Vozilo</th><th>Poslovnica</th>${rep.cats.map((c) => `<th class="numeric">${esc(CATS[c])}</th>`).join("")}<th class="numeric">Ukupno</th><th class="numeric">Km</th><th class="numeric">€/km</th></tr></thead><tbody>
   ${rep.perVehicle.map((x) => `<tr class="clickable" data-act="v-open" data-id="${esc(x.id)}"><td class="main"><span class="plate">${esc(x.vehicle.plate)}</span></td><td data-l="Poslovnica">${esc(ctx.branchName(x.vehicle.branchId))}</td>${rep.cats.map((c) => `<td class="numeric" data-l="${esc(CATS[c])}">${x.cats[c] ? eur(x.cats[c]) : "—"}</td>`).join("")}<td class="numeric" data-l="Ukupno"><b>${eur(x.total)}</b></td><td class="numeric" data-l="Km">${x.km > 0 ? fmtNum(Math.round(x.km)) : "—"}</td><td class="numeric" data-l="€/km">${Number.isFinite(x.perKm) ? fmtNum(x.perKm, 3) : "—"}</td></tr>`).join("") || `<tr><td colspan="${rep.cats.length + 5}" class="empty">Nema vozila.</td></tr>`}</tbody></table></div></div>
   <p class="muted print-only" style="margin-top:12px">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</p>`;
@@ -113,6 +115,11 @@ async function exportXlsx(ctx) {
     ...rep.perBranch.map((x) => [x.name, x.vehicles, ...cats.map((c) => r2(x.cats[c])), r2(x.total), x.km > 0 ? Math.round(x.km) : null, Number.isFinite(x.perKm) ? Math.round(x.perKm * 1000) / 1000 : null])];
   const f3 = { [2 + cats.length]: EUR_FMT, [3 + cats.length]: KM_FMT, [4 + cats.length]: PKM_FMT }; cats.forEach((_, i) => (f3[2 + i] = EUR_FMT));
   XLSX.utils.book_append_sheet(wb, sheet(XLSX, s3, f3, [30, 8, ...cats.map(() => 14), 14, 10, 10]), "Po poslovnici");
+  if ((rep.perCountry || []).length > 1) {
+    const s4 = [["Država", "Vozila", ...cats.map((c) => CATS[c] + " (€)"), "Ukupno (€)", "Km", "€/km"],
+      ...rep.perCountry.map((x) => [x.country, x.vehicles, ...cats.map((c) => r2(x.cats[c])), r2(x.total), x.km > 0 ? Math.round(x.km) : null, Number.isFinite(x.perKm) ? Math.round(x.perKm * 1000) / 1000 : null])];
+    XLSX.utils.book_append_sheet(wb, sheet(XLSX, s4, f3, [12, 8, ...cats.map(() => 14), 14, 10, 10]), "Po državi");
+  }
   const out = XLSX.write(wb, { type: "array", bookType: "xlsx" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));

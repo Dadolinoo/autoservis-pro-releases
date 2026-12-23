@@ -1,6 +1,7 @@
 /* Putni nalozi i evidencija vožnji: vozač otvara i zatvara vožnju, ured vidi pregled, izvoz CSV i ispis. */
-import { esc, icon, fmtDT, fmtKm, fmtNum, fmtDate, iso, addDays, fromISO, todayISO, nowStamp, downloadCSV, dayDiff } from "../util.js";
+import { esc, icon, fmtDT, fmtKm, fmtNum, fmtDate, iso, addDays, fromISO, todayISO, nowStamp, downloadCSV, dayDiff, plateHtml , matchHr, searchFieldHtml } from "../util.js";
 import { store } from "../store.js";
+import { PURPOSE_SUGGESTIONS, purposeLabel, prepareOrderWrite } from "../normalizacija.js";
 import { formModal, toast, popup } from "../ui.js";
 
 export const PURPOSES = ["Dostava robe", "Prijevoz zaposlenika", "Službeni put", "Servis i održavanje", "Sastanak s klijentom", "Terenski rad"];
@@ -10,7 +11,45 @@ const ROUTES = {
 };
 const pad = (n, w = 4) => String(n).padStart(w, "0");
 const noOf = (seq) => `PN-${new Date().getFullYear()}-${pad(seq)}`;
-const nextNo = () => noOf(1 + Math.max(0, ...store.col("nalozi").map((n) => +String(n.no).split("-").pop() || 0)));
+/** Kratka deterministička oznaka vozača (V + 5 znakova base36 iz FNV-1a hasha user_id); radi potpuno offline. */
+export function driverTag(driverId) {
+  const s = String(driverId || "");
+  if (!s) return "";
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return "V" + h.toString(36).toUpperCase().padStart(7, "0").slice(-5);
+}
+export function nextOrderNo(list, { isAdmin = true, vehicle = null, vehicleId = "", driverId = "", year = new Date().getFullYear() } = {}) {
+  const existing = new Set((list || []).map((n) => String(n?.no || "")));
+  if (isAdmin) {
+    const re = new RegExp("^PN-" + year + "-(\\d+)$");
+    let max = 0;
+    for (const n of list || []) { const m = re.exec(String(n?.no || "")); if (m) max = Math.max(max, +m[1] || 0); }
+    let seq = max + 1;
+    let cand = `PN-${year}-${pad(seq)}`;
+    while (existing.has(cand)) { seq++; cand = `PN-${year}-${pad(seq)}`; }
+    return cand;
+  }
+  // Vozač zbog RLS-a vidi samo naloge svog vozila: prefiks s oznakom vozila sprječava sudar brojeva s drugim vozilima u tvrtki
+  const rawTag = String(vehicle?.plate || vehicleId || driverId || "V").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "V";
+  // Krug 3 (P1): vozilo bez stalnog vozača dijeli više vozača koji zbog RLS-a ne vide tuđe naloge -> u broj ide i oznaka vozača.
+  // Poznato ograničenje: isti vozač koji istovremeno otvori nalog na dva uređaja bez signala može dobiti isti broj.
+  const drv = driverTag(driverId);
+  const tag = drv ? rawTag + "-" + drv : rawTag;
+  const re = new RegExp("^PN-" + year + "-" + tag + "-(\\d+)$");
+  let max = 0;
+  for (const n of list || []) { const m = re.exec(String(n?.no || "")); if (m) max = Math.max(max, +m[1] || 0); }
+  let seq = max + 1;
+  let cand = `PN-${year}-${tag}-${pad(seq)}`;
+  while (existing.has(cand)) { seq++; cand = `PN-${year}-${tag}-${pad(seq)}`; }
+  return cand;
+}
+const nextNo = (vehicleId) => nextOrderNo(store.col("nalozi"), {
+  isAdmin: store.role === "admin",
+  vehicle: vehicleId ? store.find("vozila", vehicleId) : null,
+  vehicleId,
+  driverId: store.user?.id || "",
+});
 const km = (n) => (n.endKm != null ? n.endKm - n.startKm : null);
 const sortNew = (a, b) => (b.startAt || "").localeCompare(a.startAt || "");
 
@@ -93,13 +132,14 @@ export default {
 
   init(ctx) {
     ctx.on("n-filter", (el) => { flt.st = el.dataset.v; ctx.rerender(); });
-    ctx.on("n-search", (el) => { flt.q = el.value; const p = el.selectionStart; ctx.rerender(); const n = document.querySelector('[data-input="n-search"]'); n?.focus(); n?.setSelectionRange(p, p); });
+    ctx.on("n-search", (el) => { flt.q = el.value; ctx.rerender(); });
+    ctx.on("n-search-clr", () => { flt.q = ""; ctx.rerender(); });
     ctx.on("n-print", () => window.print());
     ctx.on("pn-veh", (el) => { const v = ctx.vehicle(el.value); const k = document.getElementById("pn-km"); if (v && k) k.value = v.km; });
     ctx.on("n-csv", () => {
       const rows = filtered(ctx);
       downloadCSV(`putni-nalozi-${todayISO()}.csv`, [["Br. naloga", "Vozilo", "Vozač", "Relacija", "Svrha", "Polazak", "Dolazak", "Početni km", "Završni km", "Prijeđeno km", "Status"],
-        ...rows.map((n) => [n.no, ctx.vehicleLabel(n.vehicleId), ctx.userName(n.driverId), n.route, n.purpose, fmtDT(n.startAt), fmtDT(n.endAt), n.startKm, n.endKm ?? "", km(n) ?? "", n.status === "otvoren" ? "U tijeku" : "Zatvoren"])]);
+        ...rows.map((n) => [n.no, ctx.vehicleLabel(n.vehicleId), ctx.userName(n.driverId), n.route, purposeLabel(n.purpose), fmtDT(n.startAt), fmtDT(n.endAt), n.startKm, n.endKm ?? "", km(n) ?? "", n.status === "otvoren" ? "U tijeku" : "Zatvoren"])]);
       toast(`Izvezeno ${rows.length} naloga (CSV)`);
     });
     ctx.on("n-new", () => {
@@ -110,38 +150,54 @@ export default {
           { name: "vehicleId", label: "Vozilo", type: "select", options: ctx.vehicleOptions(), value: v0?.id },
           { name: "driverId", label: "Vozač", type: "select", options: ctx.driverOptions(), value: v0?.driverId },
           { name: "from", label: "Polazište", required: true, placeholder: "npr. Zagreb" }, { name: "to", label: "Odredište", required: true, placeholder: "npr. Karlovac" },
-          { name: "purpose", label: "Svrha", type: "select", options: PURPOSES, full: true },
+          { name: "purpose", label: "Svrha", type: "text", suggestions: PURPOSE_SUGGESTIONS, placeholder: "Odaberi ili upiši svrhu vožnje", full: true },
           { name: "startKm", label: "Početni km", type: "number", inputmode: "numeric", required: true, value: v0?.km }, { name: "endKm", label: "Završni km (prazno = u tijeku)", type: "number", inputmode: "numeric" },
         ],
         onSubmit(f) {
           const s = +f.startKm, e = f.endKm ? +f.endKm : null;
           if (e != null && e < s) { popup({ icon: "triangle-alert", tone: "danger", title: "Provjeri kilometre", text: "Završni km ne može biti manji od početnog." }); return false; }
           const now = nowStamp();
-          store.add("nalozi", { no: nextNo(), vehicleId: f.vehicleId, driverId: f.driverId, from: f.from, to: f.to, route: `${f.from} – ${f.to}`, purpose: f.purpose, startKm: s, endKm: e, startAt: now, endAt: e != null ? now : null, status: e != null ? "zatvoren" : "otvoren" });
+          store.add("nalozi", prepareOrderWrite({ no: nextNo(f.vehicleId), vehicleId: f.vehicleId, driverId: f.driverId, from: f.from, to: f.to, route: `${f.from} – ${f.to}`, purpose: f.purpose, startKm: s, endKm: e, startAt: now, endAt: e != null ? now : null, status: e != null ? "zatvoren" : "otvoren" }, ctx.lang));
           if (e != null) bumpKm(ctx, f.vehicleId, e, f.driverId);
           ctx.rerender(); toast("Putni nalog spremljen");
         },
       });
     });
+    ctx.on("pn-endkm-input", (el) => {
+      const start = +el.dataset.start || 0;
+      const v = Math.round(+el.value);
+      const badge = document.getElementById("pn-dist-badge");
+      if (!badge) return;
+      if (!el.value || !Number.isFinite(v)) { badge.className = "pn-dist muted"; badge.textContent = "Upiši završni km"; return; }
+      const d = v - start;
+      if (d < 0) { badge.className = "pn-dist bad"; badge.textContent = `${fmtNum(d)} km · Manje od početnog`; }
+      else { badge.className = "pn-dist ok"; badge.textContent = `${fmtNum(d)} km ✓`; }
+    });
     ctx.on("n-open", () => {
-      const v = ctx.myVehicle(); const g = (id) => document.getElementById(id);
+      const existingOpen = store.col("nalozi").find((n) => n.driverId === store.user.id && n.status === "otvoren");
+      if (existingOpen) {
+        return popup({ icon: "triangle-alert", tone: "warning", title: "Vožnja je već otvorena", text: `Već imaš otvoren putni nalog ${existingOpen.no} (${existingOpen.route}). Zatvori ga prije otvaranja novog.` });
+      }
+      const g = (id) => document.getElementById(id);
       const from = g("pn-from").value.trim(), to = g("pn-to").value.trim(), skm = Math.round(+g("pn-km").value);
       let bad = false;
       [["pn-from", from], ["pn-to", to], ["pn-km", skm]].forEach(([id, val]) => { g(id).classList.toggle("invalid", !val); if (!val) bad = true; });
       if (bad) return;
-      const rec = store.add("nalozi", { no: nextNo(), vehicleId: g("pn-veh").value, driverId: store.user.id, from, to, route: `${from} – ${to}`, purpose: g("pn-purpose").value, startKm: skm, endKm: null, startAt: nowStamp(), endAt: null, status: "otvoren" });
+      const rec = store.add("nalozi", prepareOrderWrite({ no: nextNo(g("pn-veh").value), vehicleId: g("pn-veh").value, driverId: store.user.id, from, to, route: `${from} → ${to}`, purpose: g("pn-purpose").value, startKm: skm, endKm: null, startAt: nowStamp(), endAt: null, status: "otvoren" }, ctx.lang));
       ctx.rerender();
-      popup({ icon: "route", tone: "success", title: "Vožnja je otvorena", text: `${rec.no} · ${rec.route}. Sretan put! Kad završiš, upiši završni km.` });
+      toast(navigator.onLine === false ? `${rec.no} otvoren bez signala — poslat će se kad se vrati veza` : `Vožnja ${rec.no} je otvorena`);
     });
     ctx.on("n-close", (el) => {
-      const n = store.find("nalozi", el.dataset.id); const inp = document.getElementById("pn-endkm");
+      const n = store.find("nalozi", el.dataset.id); if (!n || n.status === "zatvoren") return;
+      const inp = document.getElementById("pn-endkm");
+      const note = String(document.getElementById("pn-note")?.value || "").trim().slice(0, 240);
       const e = Math.round(+inp.value);
       if (!e) { inp.classList.add("invalid"); inp.focus(); return; }
       if (e < n.startKm) { inp.classList.add("invalid"); return popup({ icon: "triangle-alert", tone: "danger", title: "Provjeri stanje", text: `Završni km (${fmtKm(e)}) ne može biti manji od početnog (${fmtKm(n.startKm)}).` }); }
-      store.update("nalozi", n.id, { endKm: e, endAt: nowStamp(), status: "zatvoren" });
+      store.update("nalozi", n.id, { endKm: e, endAt: nowStamp(), status: "zatvoren", ...(note ? { note } : {}) });
       bumpKm(ctx, n.vehicleId, e, n.driverId);
       ctx.rerender();
-      popup({ icon: "circle-check", tone: "success", title: "Vožnja je zatvorena", text: `${n.no}: prijeđeno ${fmtKm(e - n.startKm)}. Kilometraža vozila je ažurirana.` });
+      toast(navigator.onLine === false ? `${n.no} zatvoren bez signala (${fmtKm(e - n.startKm)})` : `Vožnja ${n.no} zatvorena — prijeđeno ${fmtKm(e - n.startKm)}`);
     });
   },
 };
@@ -155,12 +211,11 @@ function bumpKm(ctx, vehicleId, endKm, driverId) {
 
 const flt = { st: "sve", q: "" };
 function filtered(ctx) {
-  const q = flt.q.trim().toLowerCase();
   return store.col("nalozi").filter((n) => (flt.st === "sve" || (flt.st === "otvoren" ? n.status === "otvoren" : n.status === "zatvoren")) &&
-    (!q || `${n.no} ${ctx.vehicleLabel(n.vehicleId)} ${ctx.userName(n.driverId)} ${n.route} ${n.purpose}`.toLowerCase().includes(q))).sort(sortNew);
+    matchHr(`${n.no || ""} ${ctx.vehicleLabel(n.vehicleId)} ${ctx.userName(n.driverId)} ${n.route || ""} ${n.from || ""} ${n.to || ""} ${n.purpose || ""} ${n.note || ""}`, flt.q)).sort(sortNew);
 }
 
-function renderAdmin(ctx) {
+function renderAdmin(ctx, focusId = "") {
   const rows = filtered(ctx);
   const all = store.col("nalozi");
   const lim = iso(addDays(new Date(), -30));
@@ -172,31 +227,85 @@ function renderAdmin(ctx) {
     <div class="card stat-card"><span class="icon-tile">${icon("route", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Vožnje u tijeku</span><span class="stat-number">${all.filter((n) => n.status === "otvoren").length}</span><span class="stat-sub">otvoreni nalozi</span></div></div>
     <div class="card stat-card"><span class="icon-tile">${icon("gauge", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Prijeđeno (30 dana)</span><span class="stat-number">${fmtNum(sumKm)} km</span><span class="stat-sub">${closed30.length} zatvorenih naloga</span></div></div>
     <div class="card stat-card"><span class="icon-tile">${icon("calendar-days", "icon-lg")}</span><div class="stat-content"><span class="stat-label">Prosjek po vožnji</span><span class="stat-number">${closed30.length ? fmtNum(sumKm / closed30.length) : 0} km</span><span class="stat-sub">zadnjih 30 dana</span></div></div></div>
-  <div class="toolbar no-print"><input class="input" placeholder="Pretraži po vozilu, vozaču ili relaciji" value="${esc(flt.q)}" data-input="n-search" aria-label="Pretraga">
+  <div class="toolbar no-print">${searchFieldHtml({ input: "n-search", clear: "n-search-clr", value: flt.q, placeholder: "Pretraži broj naloga, vozilo, vozača, relaciju ili svrhu…", aria: "Pretraga putnih naloga" })}
     <div class="chips">${[["sve", "Svi"], ["otvoren", "U tijeku"], ["zatvoren", "Zatvoreni"]].map(([k, l]) => `<button class="chip ${flt.st === k ? "on" : ""}" data-act="n-filter" data-v="${k}">${l}</button>`).join("")}</div></div>
   <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Br. naloga</th><th>Vozilo</th><th>Vozač</th><th>Relacija</th><th>Svrha</th><th>Polazak</th><th>Dolazak</th><th class="numeric">Km početni</th><th class="numeric">Km završni</th><th class="numeric">Prijeđeno</th><th>Status</th></tr></thead><tbody>
-  ${rows.slice(0, 80).map((n) => `<tr><td class="main">${esc(n.no)}</td><td data-l="Vozilo"><a class="plate" href="#/vozilo/${n.vehicleId}">${esc(ctx.vehicleLabel(n.vehicleId))}</a></td><td data-l="Vozač">${esc(ctx.userName(n.driverId))}</td><td data-l="Relacija">${esc(n.route)}</td><td data-l="Svrha">${esc(n.purpose)}</td><td data-l="Polazak">${fmtDT(n.startAt)}</td><td data-l="Dolazak">${fmtDT(n.endAt)}</td><td class="numeric" data-l="Km početni">${fmtNum(n.startKm)}</td><td class="numeric" data-l="Km završni">${n.endKm != null ? fmtNum(n.endKm) : "—"}</td><td class="numeric" data-l="Prijeđeno">${n.endKm != null ? fmtKm(km(n)) : "—"}</td><td>${n.status === "otvoren" ? `<span class="badge expiring">U tijeku</span>` : `<span class="badge active">Zatvoren</span>`}</td></tr>`).join("") || `<tr><td colspan="11" class="empty">Nema naloga za zadani filtar.</td></tr>`}</tbody></table></div></div>
+  ${(() => { const sl = rows.slice(0, 80); if (focusId && !sl.some((x) => x.id === focusId)) { const h = all.find((x) => x.id === focusId); if (h) sl.unshift(h); } return sl; })().map((n) => `<tr data-focus-id="${esc(n.id)}"${n.id === focusId ? ' class="row-selected f2-focus-hit"' : ""}><td class="main">${esc(n.no)}</td><td data-l="Vozilo"><a class="plate" href="#/vozilo/${n.vehicleId}">${esc(ctx.vehicleLabel(n.vehicleId))}</a></td><td data-l="Vozač">${esc(ctx.userName(n.driverId))}</td><td data-l="Relacija">${esc(n.route)}</td><td data-l="Svrha">${esc(purposeLabel(n.purpose))}</td><td data-l="Polazak">${fmtDT(n.startAt)}</td><td data-l="Dolazak">${fmtDT(n.endAt)}</td><td class="numeric" data-l="Km početni">${fmtNum(n.startKm)}</td><td class="numeric" data-l="Km završni">${n.endKm != null ? fmtNum(n.endKm) : "—"}</td><td class="numeric" data-l="Prijeđeno">${n.endKm != null ? fmtKm(km(n)) : "—"}</td><td>${n.status === "otvoren" ? `<span class="badge expiring">U tijeku</span>` : `<span class="badge active">Zatvoren</span>`}</td></tr>`).join("") || `<tr><td colspan="11" class="empty">Nema naloga za zadani filtar.</td></tr>`}</tbody></table></div></div>
   <p class="muted print-only" style="margin-top:12px">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</p>`;
+}
+
+function fmtTripDuration(startAt) {
+  if (!startAt) return "—";
+  const t = new Date(startAt).getTime();
+  if (!Number.isFinite(t)) return "—";
+  const mins = Math.max(1, Math.round((Date.now() - t) / 60000));
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
 
 function renderDriver(ctx) {
   const mine = store.col("nalozi").filter((n) => n.driverId === store.user.id).sort(sortNew);
   const open = mine.find((n) => n.status === "otvoren");
-  const v = ctx.myVehicle();
+  const v = open ? (ctx.vehicle(open.vehicleId) || ctx.myVehicle()) : ctx.myVehicle();
   const opts = [...(v ? [v] : []), ...ctx.poolVehicles().filter((x) => x.id !== v?.id)];
   const v0 = v || opts[0];
-  const form = open ? `<div class="card" style="margin-bottom:var(--card-gap)"><div class="row"><span class="icon-tile warning">${icon("route", "icon-lg")}</span><div class="grow"><div class="t" style="font-weight:700;font-size:16px">Vožnja u tijeku</div><div class="sec">${esc(open.no)} · <span class="plate">${esc(ctx.vehicleLabel(open.vehicleId))}</span></div></div></div>
-      <dl class="kv" style="margin:14px 0"><dt>Relacija</dt><dd>${esc(open.route)}</dd><dt>Svrha</dt><dd>${esc(open.purpose)}</dd><dt>Polazak</dt><dd>${fmtDT(open.startAt)}</dd><dt>Početni km</dt><dd><b>${fmtNum(open.startKm)}</b></dd></dl>
-      <div class="form-group"><label class="form-label" for="pn-endkm">Završni km (stanje brojila) *</label><input class="input" id="pn-endkm" type="number" inputmode="numeric" placeholder="npr. ${fmtNum(open.startKm + 120)}"></div>
-      <button class="btn btn-primary btn-large btn-block" data-act="n-close" data-id="${open.id}">${icon("square")} Zatvori vožnju</button></div>`
-    : !v0 ? `<div class="card empty">Nema dostupnog vozila. Rezerviraj vozilo ili se javi u ured.</div>`
-    : `<div class="card" style="margin-bottom:var(--card-gap)"><div class="card-head"><h3>Nova vožnja</h3></div>
+  const off = typeof navigator !== "undefined" && navigator.onLine === false;
+
+  const tripFuelCount = open
+    ? store.col("troskovi").filter((t) => t.cat === "gorivo" && (t.tripId === open.id || (t.vehicleId === open.vehicleId && t.driverId === store.user.id && (t.date || "") >= (open.startAt || "").slice(0, 10)))).length
+    : 0;
+
+  const body = open ? `
+    <div class="drv-live-trip">
+      <div class="drv-live-head"><span class="drv-live-dot"></span><span>Vožnja u tijeku · ${esc(open.no)}</span></div>
+      <div class="drv-live-route">${esc(open.route)}</div>
+      <div class="drv-live-sub">${esc(open.purpose)} · otvoreno ${fmtDT(open.startAt)}</div>
+      <div class="drv-live-kvs">
+        <div><span>Početni km</span><b>${fmtNum(open.startKm)}</b></div>
+        <div><span>Trajanje</span><b>${esc(fmtTripDuration(open.startAt))}</b></div>
+        <div><span>Točenja</span><b>${tripFuelCount}</b></div>
+      </div>
+    </div>
+
+    <div class="flt-card">
+      <div class="flt-card-h"><span>Zatvaranje vožnje</span><a class="btn btn-secondary btn-small" href="#/moje-gorivo">${icon("fuel", "icon-sm")} Točenje</a></div>
+      <div class="form-group">
+        <label class="form-label" for="pn-endkm">Završni km (stanje brojila) *</label>
+        <div class="pn-km-wrap">
+          <input class="input" id="pn-endkm" type="number" inputmode="numeric" data-start="${open.startKm}" data-input="pn-endkm-input" placeholder="npr. ${fmtNum(open.startKm + 120)}">
+          <span id="pn-dist-badge" class="pn-dist muted">Početni: ${fmtNum(open.startKm)} km</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pn-note">Napomena (nije obavezno)</label>
+        <input class="input" id="pn-note" placeholder="npr. Isporuka predana u 09:30">
+      </div>
+      <button type="button" class="btn btn-primary fault-submit" data-act="n-close" data-id="${esc(open.id)}">${icon("square", "icon-sm")} Zatvori vožnju</button>
+    </div>`
+    : !v0 ? `<div class="flt-card empty">Nema dostupnog vozila. Rezerviraj vozilo ili se javi u ured.</div>`
+    : `<div class="flt-card">
+      <div class="flt-card-h"><span>Otvori vožnju</span></div>
       <div class="form-group"><label class="form-label" for="pn-veh">Vozilo</label><select class="select" id="pn-veh" data-input="pn-veh">${opts.map((x) => `<option value="${x.id}">${esc(x.plate)} · ${esc(x.make)} ${esc(x.model)}</option>`).join("")}</select></div>
-      <div class="field-grid"><div class="form-group"><label class="form-label" for="pn-from">Polazište *</label><input class="input" id="pn-from" placeholder="npr. ${store.tenant.city}" value="${esc(store.tenant.city)}"></div>
-      <div class="form-group"><label class="form-label" for="pn-to">Odredište *</label><input class="input" id="pn-to" placeholder="npr. Karlovac"></div></div>
       <div class="form-group"><label class="form-label" for="pn-purpose">Svrha</label><select class="select" id="pn-purpose">${PURPOSES.map((p) => `<option>${p}</option>`).join("")}</select></div>
-      <div class="form-group"><label class="form-label" for="pn-km">Početni km (stanje brojila) *</label><input class="input" id="pn-km" type="number" inputmode="numeric" value="${v0.km}"></div>
-      <button class="btn btn-primary btn-large btn-block" data-act="n-open">${icon("play")} Otvori vožnju</button></div>`;
-  return `<div class="page-head"><div><h1 class="page-title">Vožnja</h1><p class="page-description">Otvori vožnju prije polaska i zatvori je kad završiš.</p></div></div>${form}
-  <div class="card"><div class="card-head"><h3>Moje zadnje vožnje</h3></div><div class="list">${mine.filter((n) => n !== open).slice(0, 6).map((n) => `<div class="list-item"><span class="icon-tile">${icon("route", "icon-md")}</span><div class="grow"><div class="t">${esc(n.route)}</div><div class="s">${fmtDT(n.startAt)} · ${esc(ctx.vehicleLabel(n.vehicleId))}</div></div><b>${fmtKm(km(n))}</b></div>`).join("") || `<div class="empty">Još nema vožnji.</div>`}</div></div>`;
+      <div class="field-grid">
+        <div class="form-group"><label class="form-label" for="pn-from">Polazište *</label><input class="input" id="pn-from" placeholder="npr. ${esc(store.tenant.city || "Zagreb")}" value="${esc(store.tenant.city || "Zagreb")}"></div>
+        <div class="form-group"><label class="form-label" for="pn-to">Odredište *</label><input class="input" id="pn-to" placeholder="npr. Rijeka"></div>
+      </div>
+      <div class="form-group"><label class="form-label" for="pn-km">Početni km (stanje brojila) *</label><input class="input" id="pn-km" type="number" inputmode="numeric" value="${v0.km || 0}"></div>
+      <button type="button" class="btn btn-primary fault-submit" data-act="n-open">${icon("play", "icon-sm")} Otvori vožnju</button>
+    </div>`;
+
+  return `<div class="drv-subpage">
+    <div class="drv-subhead">
+      <a class="drv-back-btn" href="#/vozac-pocetna" aria-label="Natrag">${icon("arrow-left", "icon-md")}</a>
+      <h1 class="drv-subtitle">Putni nalog</h1>
+      ${v0 ? plateHtml(v0.plate, v0, { sm: true }) : ""}
+    </div>
+    ${body}
+    ${off || store.pending > 0 ? `<div class="drv-offline-bar" role="status"><span class="drv-offline-ico">${icon(off ? "wifi-off" : "cloud", "icon-sm")}</span><div class="drv-offline-copy"><b>Čeka slanje</b><span>Poslat će se kad se vrati veza.</span></div></div>` : ""}
+    <div class="flt-card">
+      <div class="flt-card-h"><span>Moje zadnje vožnje</span></div>
+      <div class="list">${mine.filter((n) => n !== open).slice(0, 6).map((n) => `<div class="list-item"><span class="icon-tile">${icon("route", "icon-md")}</span><div class="grow"><div class="t">${esc(n.route)}</div><div class="s">${esc(n.no)} · ${fmtDT(n.startAt)} · ${esc(n.purpose || "")}</div></div><b>${fmtKm(km(n))}</b></div>`).join("") || `<div class="empty">Još nema vožnji.</div>`}</div>
+    </div>
+  </div>`;
 }

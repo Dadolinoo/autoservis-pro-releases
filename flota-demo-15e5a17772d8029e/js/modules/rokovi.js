@@ -1,5 +1,5 @@
 /* Rokovi: registracija, AO, kasko, tehnički pregled. */
-import { esc, icon, fmtDate, daysUntil, relDays, iso, addDays, fromISO, todayISO } from "../util.js";
+import { esc, icon, fmtDate, daysUntil, relDays, iso, addDays, fromISO, todayISO , matchHr, searchFieldHtml } from "../util.js";
 import { store } from "../store.js";
 import { formModal, toast } from "../ui.js";
 
@@ -103,15 +103,18 @@ export default {
       onSubmit(f) { store.add("rokovi", { ...f }); ctx.rerender(); toast("Rok dodan"); },
     }));
     ctx.on("rok-filter", (el) => { fType = el.dataset.v; ctx.rerender(); });
+    ctx.on("rk-search", (el) => { rkQ = el.value; ctx.rerender(); });
+    ctx.on("rk-search-clr", () => { rkQ = ""; ctx.rerender(); });
   },
 };
 
 let fType = "sve";
+let rkQ = "";
 function render(ctx) {
-  const rs = store.col("rokovi").map((r) => ({ ...r, d: daysUntil(r.date) })).filter((r) => fType === "sve" || r.type === fType).sort((a, b) => a.d - b.d);
+  const rs = store.col("rokovi").map((r) => ({ ...r, d: daysUntil(r.date) })).filter((r) => (fType === "sve" || r.type === fType) && matchHr(`${ctx.vehicleLabel(r.vehicleId)} ${rt(r.type).label} ${r.date || ""}`, rkQ)).sort((a, b) => a.d - b.d);
   return `<div class="page-head"><div><h1 class="page-title">Rokovi vozila</h1><p class="page-description">Svi rokovi vozila poredani po datumu. Upozorenja se pokazuju ${ctx.warnDays} dana unaprijed.</p></div>
     <button class="btn btn-primary" data-act="rok-new">${icon("plus")} Novi rok</button></div>
-  <div class="toolbar"><div class="chips">${[["sve", "Svi"], ...Object.entries(rokTypes()).map(([k, t]) => [k, t.label])].map(([k, l]) => `<button class="chip ${fType === k ? "on" : ""}" data-act="rok-filter" data-v="${k}">${l}</button>`).join("")}</div></div>
+  <div class="toolbar f2-toolbar-search">${searchFieldHtml({ input: "rk-search", clear: "rk-search-clr", value: rkQ, placeholder: "Pretraži vozilo, vrstu roka ili datum…", aria: "Pretraga rokova" })}<div class="chips">${[["sve", "Svi"], ...Object.entries(rokTypes()).map(([k, t]) => [k, t.label])].map(([k, l]) => `<button class="chip ${fType === k ? "on" : ""}" data-act="rok-filter" data-v="${k}">${l}</button>`).join("")}</div></div>
   <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m"><thead><tr><th>Vozilo</th><th>Rok</th><th>Vrijedi do</th><th>Preostalo</th><th>Stanje</th><th></th></tr></thead><tbody>
   ${rs.map((r) => `<tr><td class="main"><a class="plate" href="#/vozilo/${r.vehicleId}">${esc(ctx.vehicleLabel(r.vehicleId))}</a></td><td data-l="Rok">${rt(r.type).label}</td><td data-l="Vrijedi do">${fmtDate(r.date)}</td><td data-l="Preostalo">${relDays(r.d)}</td><td>${ctx.badge(r.d)}</td>
   <td class="right"><button class="btn btn-secondary btn-small" data-act="rok-renew" data-id="${r.id}">Obnovi</button></td></tr>`).join("")}</tbody></table></div></div>`;

@@ -1,11 +1,15 @@
 /* Poslovnice i centralno skladište: pregled voznog parka po lokaciji, kartica poslovnice, premještaji vozila. */
-import { esc, icon, fmtDate, fmtKm, fmtNum, fmtEur, daysUntil } from "../util.js";
+import { esc, icon, fmtDate, fmtKm, fmtNum, fmtEur, daysUntil, plateHtml, fmtMeterShort, matchHr, searchFieldHtml } from "../util.js";
 import { store } from "../store.js";
 import { formModal, confirmBox, toast } from "../ui.js";
 import { typeIcon } from "./vozila.js";
+import { normalizeCountryCode } from "../valute.js";
+import { pruneOcrCacheForCountries } from "../racunOcr.js";
+import { vehicleTypeLabel } from "../normalizacija.js";
 
 const one = (n) => n % 10 === 1 && n % 100 !== 11;
-const KIND = { poslovnica: "Poslovnica", skladiste: "Centralno skladište" };
+const KIND = { uprava: "Uprava", skladiste: "Centralno skladište", poslovnica: "Poslovnica" };
+const COUNTRIES = [["HR", "Hrvatska (EUR)"], ["SI", "Slovenija (EUR)"], ["BA", "Bosna i Hercegovina (BAM)"], ["RS", "Srbija (RSD)"], ["ME", "Crna Gora (EUR)"]];
 const vehOf = (bid) => store.raw("vozila").filter((v) => (bid === "" ? !v.branchId : v.branchId === bid));
 let q = "";
 
@@ -19,7 +23,8 @@ export default {
   stats: (ctx) => ctx.branches().length ? [{ order: 12, label: "Poslovnice", value: ctx.branches().length, sub: store.raw("vozila").filter((v) => !v.branchId).length ? store.raw("vozila").filter((v) => !v.branchId).length + " vozila bez poslovnice" : "sva vozila su raspoređena", icon: "building-2", href: "poslovnice" }] : [],
   init(ctx) {
     ctx.on("br-open", (el) => ctx.nav("poslovnica/" + encodeURIComponent(el.dataset.id)));
-    ctx.on("br-search", (el) => { q = el.value; const pos = el.selectionStart; ctx.rerender(); const n = document.querySelector('[data-input="br-search"]'); n?.focus(); n?.setSelectionRange(pos, pos); });
+    ctx.on("br-search", (el) => { q = el.value; ctx.rerender(); });
+    ctx.on("br-search-clr", () => { q = ""; ctx.rerender(); });
     ctx.on("br-new", () => branchForm(ctx));
     ctx.on("br-edit", (el) => branchForm(ctx, store.find("poslovnice", el.dataset.id)));
     ctx.on("br-filter", (el) => { store.setBranchFilter(el.dataset.id); ctx.nav("vozila"); });
@@ -27,7 +32,7 @@ export default {
       const b = store.find("poslovnice", el.dataset.id); if (!b) return;
       const nv = vehOf(b.id).length, nu = store.tenant.users.filter((u) => u.branchId === b.id).length;
       if (nv || nu) return toast("Prvo premjesti vozila (" + nv + ") i korisnike (" + nu + ") u drugu poslovnicu.");
-      confirmBox({ title: "Obrisati poslovnicu?", text: b.name, okLabel: "Obriši", danger: true, onOk: () => { store.remove("poslovnice", b.id); ctx.nav("poslovnice"); } });
+      confirmBox({ title: "Obrisati poslovnicu?", text: b.name, okLabel: "Obriši", danger: true, onOk: () => { store.remove("poslovnice", b.id); pruneOcrCacheForCountries(store.countries()).catch(() => {}); ctx.nav("poslovnice"); } });
     });
   },
 };
@@ -36,17 +41,18 @@ function branchForm(ctx, b) {
   formModal({
     title: b ? "Uredi poslovnicu" : "Nova poslovnica", submitLabel: b ? "Spremi" : "Dodaj",
     fields: [{ name: "name", label: "Naziv", required: true, value: b?.name, full: true }, { name: "kind", label: "Vrsta", type: "select", options: Object.entries(KIND), value: b?.kind || "poslovnica" },
+      { name: "country", label: "Država", type: "select", options: COUNTRIES, value: normalizeCountryCode(b?.country || b?.drzava || "HR") },
       { name: "city", label: "Grad", value: b?.city }, { name: "address", label: "Adresa", value: b?.address, full: true }, { name: "postal", label: "Poštanski broj", value: b?.postal },
       { name: "phone", label: "Telefon", value: b?.phone }, { name: "hours", label: "Radno vrijeme", value: b?.hours, full: true, placeholder: "Pon - Pet: 08:00-16:00 · Sub: 08:00-13:00" }],
     onSubmit(f) {
       const name = f.name.trim(); if (store.raw("poslovnice").some((x) => x.id !== b?.id && x.name.toLowerCase() === name.toLowerCase())) { toast("Poslovnica s tim nazivom već postoji."); return false; }
-      const rec = { ...f, name }; if (b) store.update("poslovnice", b.id, rec); else store.add("poslovnice", { ...rec, sort: rec.kind === "skladiste" ? 0 : 10 });
+      const rec = { ...f, name, country: normalizeCountryCode(f.country || "HR") }; if (b) store.update("poslovnice", b.id, rec); else store.add("poslovnice", { ...rec, sort: rec.kind === "skladiste" ? 0 : 10 }); pruneOcrCacheForCountries(store.countries()).catch(() => {});
       ctx.rerender(); toast(b ? "Spremljeno" : "Poslovnica dodana");
     },
   });
 }
 
-function counts(ctx, vs) { const by = {}; vs.forEach((v) => (by[v.type || "—"] = (by[v.type || "—"] || 0) + 1)); return Object.entries(by).sort((a, b) => b[1] - a[1]); }
+function counts(ctx, vs) { const by = {}; vs.forEach((v) => { const k = vehicleTypeLabel(v.type) || "—"; by[k] = (by[k] || 0) + 1; }); return Object.entries(by).sort((a, b) => b[1] - a[1]); }
 function alertN(ctx, vs) { const ids = new Set(vs.map((v) => v.id)); const al = ctx.alerts().filter((a) => ids.has(a.vehicleId)); return { danger: al.filter((a) => a.severity === "danger").length, warning: al.filter((a) => a.severity === "warning").length }; }
 
 function card(ctx, b) {
@@ -59,15 +65,16 @@ function card(ctx, b) {
 }
 
 function renderList(ctx) {
-  const all = ctx.branches(); const qq = q.trim().toLowerCase();
-  const bs = all.filter((b) => !qq || (b.name + " " + b.city + " " + b.address).toLowerCase().includes(qq));
+  const cf = store.countryFilter;
+  const all = ctx.branches().filter((b) => !cf || normalizeCountryCode(b.country || b.drzava || "HR") === cf);
+  const bs = all.filter((b) => matchHr(`${b.name} ${b.city || ""} ${b.address || ""} ${b.country || b.drzava || ""} ${b.phone || ""} ${vehOf(b.id).map((v) => `${v.plate} ${v.make} ${v.model}`).join(" ")}`, q));
   const none = vehOf("");
   const totals = counts(ctx, store.raw("vozila"));
   return '<div class="page-head"><div><h1 class="page-title">Poslovnice</h1><p class="page-description">' + all.length + ' lokacija · ' + store.raw("vozila").length + ' vozila' + (totals.length ? " (" + totals.map(([t, n]) => n + " " + t.toLowerCase()).join(", ") + ")" : "") + '</p></div>' +
     '<div class="row" style="gap:8px"><a class="btn btn-secondary" href="#/uvoz">' + icon("file-up") + ' Uvoz</a><button class="btn btn-primary" data-act="br-new">' + icon("plus") + ' Nova poslovnica</button></div></div>' +
-    (all.length > 6 ? '<div class="toolbar"><input class="input" placeholder="Pretraži poslovnice po nazivu, gradu ili adresi" value="' + esc(q) + '" data-input="br-search" aria-label="Pretraga poslovnica"></div>' : "") +
+    '<div class="toolbar">' + searchFieldHtml({ input: "br-search", clear: "br-search-clr", value: q, placeholder: "Pretraži poslovnice po nazivu, gradu, adresi ili vozilu…", aria: "Pretraga poslovnica" }) + '</div>' +
     (all.length ? '<div class="branch-grid">' + bs.map((b) => card(ctx, b)).join("") + '</div>' : '<div class="card empty-state"><span class="icon-tile">' + icon("building-2", "icon-lg") + '</span><h3>Još nema poslovnica</h3><p class="muted">Dodaj poslovnice i skladište ručno ili ih uvezi iz CSV/Excel datoteke.</p></div>') +
-    (none.length ? '<div class="card" style="margin-top:var(--card-gap)"><div class="card-head"><h3>Vozila bez poslovnice <span class="muted" style="font-weight:400">· ' + none.length + '</span></h3></div><div class="list">' + none.slice(0, 12).map((v) => '<a class="list-item" href="#/vozilo/' + esc(v.id) + '" style="text-decoration:none;color:inherit"><span class="plate">' + esc(v.plate) + '</span><div class="grow s">' + esc(v.make) + ' ' + esc(v.model) + '</div>' + icon("chevron-right") + '</a>').join("") + '</div></div>' : "");
+    (none.length ? '<div class="card" style="margin-top:var(--card-gap)"><div class="card-head"><h3>Vozila bez poslovnice <span class="muted" style="font-weight:400">· ' + none.length + '</span></h3></div><div class="list">' + none.slice(0, 12).map((v) => '<a class="list-item" href="#/vozilo/' + esc(v.id) + '" style="text-decoration:none;color:inherit">' + plateHtml(v.plate, v, { sm: true }) + '<div class="grow s">' + esc(v.make) + ' ' + esc(v.model) + '</div>' + icon("chevron-right") + '</a>').join("") + '</div></div>' : "");
 }
 
 function lastOf(list, vid, f = () => true) { return list.filter((x) => x.vehicleId === vid && f(x)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; }

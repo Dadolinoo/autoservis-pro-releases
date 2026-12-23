@@ -28,8 +28,10 @@ body{overscroll-behavior-y:none}
 .app::before{top:-260px;right:-200px}
 /* KARTICE: čvrsta podloga, bez blura */
 .card{background-color:var(--card-bg-solid);background-image:var(--card-gradient);backdrop-filter:none;-webkit-backdrop-filter:none}
-.card.interactive{transition:transform var(--duration-hover) var(--ease-default),box-shadow var(--duration-hover) var(--ease-default)}
-.card.interactive:not(.is-disabled):hover{transform:translateY(-2px);background-color:var(--card-bg-solid);border-color:var(--border-card);box-shadow:var(--shadow-card-hover)}
+@media (hover: hover){
+  .card.interactive{transition:transform var(--duration-hover) var(--ease-default)}
+  .card.interactive:not(.is-disabled):hover{transform:translateY(-2px);background-color:var(--card-bg-solid);border-color:var(--border-card)}
+}
 .stat-card::before,.stat-card::after{display:none}
 .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg-window)}
 .btn{transition:background-color var(--duration-fast) var(--ease-default),border-color var(--duration-fast) var(--ease-default),box-shadow var(--duration-fast) var(--ease-default),transform var(--duration-fast) var(--ease-default)}
@@ -244,8 +246,8 @@ a.plate:hover{color:var(--text-accent)}
 .cal-day b{font-size:14px;color:var(--text-primary);font-weight:600}
 .cal-day.we b{color:var(--text-secondary)}
 .cal-day.today{background:var(--primary-soft);border-radius:8px}.cal-day.today b{color:var(--text-accent)}
-.cal-bar{height:30px;margin:0 2px;border:1px solid var(--primary-border);border-radius:8px;background:rgba(245,158,11,.18);color:#FDE9B8;font:inherit;font-size:12px;font-weight:600;padding:0 8px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;transition:transform var(--duration-fast) var(--ease-default),box-shadow var(--duration-fast) var(--ease-default)}
-.cal-bar:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.cal-bar{height:30px;margin:0 2px;border:1px solid var(--primary-border);border-radius:8px;background:rgba(245,158,11,.18);color:#FDE9B8;font:inherit;font-size:12px;font-weight:600;padding:0 8px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+@media (hover: hover){.cal-bar{transition:transform var(--duration-fast) var(--ease-default)}.cal-bar:hover{transform:translateY(-1px)}}
 
 /* ===== OSTALO ===== */
 .info-box{display:flex;gap:12px;align-items:flex-start;padding:14px var(--card-padding);border:1px solid var(--info-border);background:var(--info-bg);border-radius:var(--radius-card,14px);font-size:14px;line-height:1.55;color:var(--text-secondary)}

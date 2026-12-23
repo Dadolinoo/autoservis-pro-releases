@@ -1,13 +1,32 @@
 /* Rezervacija vozila: kalendar po vozilima, zaposlenik rezervira slobodno vozilo, bez preklapanja. */
-import { esc, icon, fmtDate, iso, addDays, fromISO, todayISO, dayDiff } from "../util.js";
+import { esc, icon, fmtDate, iso, addDays, fromISO, todayISO, dayDiff, plateHtml, ownershipLabel, MONTHS , matchHr, searchFieldHtml } from "../util.js";
 import { store } from "../store.js";
+import { rokTypes } from "./rokovi.js";
+import { TYPES as DRV_ROK_TYPES } from "./vozacirokovi.js";
 import { formModal, confirmBox, modal, popup, toast } from "../ui.js";
 
 const WD = ["ned", "pon", "uto", "sri", "čet", "pet", "sub"];
 const DAYS = 14;
 let calStart = null;          // prvi dan prikazan u kalendaru
 const draft = { from: null, to: null, purpose: "" };
+const calState = { q: "", mode: "week", freeOnly: false, kind: "sve" };
 
+const ROK_FALLBACK = {
+  registracija: "Registracija",
+  tehnicki: "Tehnički pregled",
+  ao: "AO osiguranje",
+  kasko: "Kasko osiguranje",
+  vozacka: "Vozačka dozvola",
+  lijecnicki: "Liječnički pregled",
+  tahograf: "Tahografska kartica",
+  tahograf_bazdarenje: "Baždarenje tahografa",
+  pp_aparat: "PP aparat",
+  prva_pomoc: "Prva pomoć",
+};
+export function rokLabel(type) {
+  if (!type) return "Rok";
+  return rokTypes()[type]?.label || DRV_ROK_TYPES[type]?.label || ROK_FALLBACK[type] || String(type);
+}
 const active = () => store.col("rezervacije").filter((r) => r.status !== "otkazana");
 /** Preklapanje po danima (granice uključene). */
 export const overlaps = (list, vehicleId, from, to, ignoreId) => list.find((r) => r.status !== "otkazana" && r.id !== ignoreId && r.vehicleId === vehicleId && !(r.to < from || r.from > to));
@@ -120,24 +139,156 @@ function reserveForm(ctx, vehicleId) {
 }
 
 function renderAdmin(ctx) {
-  const start = calStart || todayISO();
-  const days = Array.from({ length: DAYS }, (_, i) => iso(addDays(fromISO(start), i)));
-  const end = days[DAYS - 1], t = todayISO();
-  const rs = active().filter((r) => r.from <= end && r.to >= start);
-  const head = days.map((d) => { const x = fromISO(d); return `<div class="cal-day ${d === t ? "today" : ""} ${x.getDay() === 0 || x.getDay() === 6 ? "we" : ""}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b></div>`; }).join("");
-  const rows = ctx.vehicles().map((v) => {
-    const bars = rs.filter((r) => r.vehicleId === v.id).map((r) => {
-      const a = Math.max(0, dayDiff(start, r.from)), b = Math.min(DAYS - 1, dayDiff(start, r.to));
-      return `<button class="cal-bar" style="grid-column:${a + 1}/${b + 2}" data-act="rz-open" data-id="${r.id}" title="${esc(ctx.userName(r.userId))} · ${rangeTxt(r)}">${esc(ctx.userName(r.userId).split(" ")[0])}</button>`;
-    }).join("");
-    return `<div class="cal-label"><a class="plate" href="#/vozilo/${v.id}">${esc(v.plate)}</a><span class="muted">${v.driverId ? esc(ctx.userName(v.driverId)) : "zajedničko"}</span></div><div class="cal-track">${bars}</div>`;
-  }).join("");
-  const list = active().filter((r) => r.to >= t).sort((a, b) => (a.from || "").localeCompare(b.from || "")).slice(0, 12);
-  return `<div class="page-head"><div><h1 class="page-title">Rezervacija vozila</h1><p class="page-description">Kalendar vozila za idućih ${DAYS} dana. Preklapanje termina nije moguće.</p></div>
-    <button class="btn btn-primary" data-act="rz-new">${icon("plus")} Nova rezervacija</button></div>
-  <div class="toolbar"><div class="chips"><button class="chip" data-act="rz-shift" data-d="-7">${icon("chevron-left")} Tjedan</button><button class="chip" data-act="rz-today">Danas</button><button class="chip" data-act="rz-shift" data-d="7">Tjedan ${icon("chevron-right")}</button></div><span class="muted">${fmtDate(start)} – ${fmtDate(end)}</span></div>
-  <div class="card card-flush"><div class="cal-scroll"><div class="cal"><div class="cal-corner">Vozilo</div><div class="cal-head">${head}</div>${rows}</div></div></div>
-  <div class="card card-flush" style="margin-top:var(--card-gap)"><div class="card-head"><h3>Nadolazeće rezervacije</h3></div><div style="padding:0 var(--card-padding)" class="list">${list.map((r) => `<div class="list-item"><span class="icon-tile">${icon("calendar-range", "icon-md")}</span><div class="grow"><div class="t"><span class="plate">${esc(ctx.vehicleLabel(r.vehicleId))}</span> · ${esc(ctx.userName(r.userId))}</div><div class="s">${rangeTxt(r)} · ${esc(r.purpose)}</div></div><button class="btn btn-secondary btn-small" data-act="rz-cancel" data-id="${r.id}">Otkaži</button></div>`).join("") || `<div class="empty">Nema nadolazećih rezervacija.</div>`}</div></div>`;
+  const today = todayISO();
+  if (!calStart) calStart = today;
+  const span = calState.mode === "day" ? 1 : calState.mode === "month" ? 14 : 7;
+  const startDt = fromISO(calStart);
+  const days = Array.from({ length: span }, (_, i) => {
+    const dt = addDays(startDt, i);
+    return { iso: iso(dt), wd: WD[dt.getDay()], day: dt.getDate(), month: dt.getMonth(), isToday: iso(dt) === today };
+  });
+  const firstDay = days[0], lastDay = days[days.length - 1];
+  const rangeTitle = span === 1
+    ? `${firstDay.day}. ${MONTHS[firstDay.month]}`
+    : `${firstDay.day}. – ${lastDay.day}. ${MONTHS[lastDay.month]}`;
+
+  const vs = ctx.vehicles();
+  const rezes = active();
+  const rokovi = store.col("rokovi");
+  const servisi = store.col("servisi");
+  const kvarovi = store.col("kvarovi").filter((k) => k.status !== "rijeseno" && k.status !== "zatvoreno");
+  const driverDeadlines = store.col("vozacRokovi")
+    .filter((r) => r.date && r.date >= iso(addDays(startDt, -7)) && r.date <= iso(addDays(startDt, 30)))
+    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+
+  const showRes = calState.kind === "sve" || calState.kind === "rezervacije";
+  const showRok = calState.kind === "sve" || calState.kind === "rokovi";
+  const showSrv = calState.kind === "sve" || calState.kind === "servisi";
+  const showDrv = calState.kind === "sve" || calState.kind === "vozaci";
+
+  const rows = vs.map((v) => {
+    const evs = [];
+    if (showRes) {
+      for (const r of rezes) {
+        if (r.vehicleId !== v.id || r.to < firstDay.iso || r.from > lastDay.iso) continue;
+        evs.push({
+          tone: "res",
+          from: r.from < firstDay.iso ? firstDay.iso : r.from,
+          to: r.to > lastDay.iso ? lastDay.iso : r.to,
+          label: (() => { const u = ctx.userName(r.userId); return u && u !== "—" ? `${u} · ${r.purpose || "Rezervacija"}` : (r.purpose || "Rezervacija"); })(),
+          act: `data-act="rz-open" data-id="${esc(r.id)}"`,
+        });
+      }
+    }
+    if (showRok) {
+      for (const r of rokovi) {
+        if (r.vehicleId !== v.id || !r.date) continue;
+        const expired = r.date < today;
+        if (r.date >= firstDay.iso && r.date <= lastDay.iso) {
+          evs.push({ tone: expired ? "bad" : "info", from: r.date, to: r.date, label: rokLabel(r.type), href: "vozilo/" + v.id });
+        } else if (expired && firstDay.iso <= today && today <= lastDay.iso) {
+          evs.push({ tone: "bad", from: today, to: today, label: `${rokLabel(r.type)} istekao`, href: "vozilo/" + v.id });
+        }
+      }
+      if ((v.ownership === "najam" || v.ownership === "leasing") && v.leaseUntil && v.leaseUntil >= firstDay.iso && v.leaseUntil <= lastDay.iso) {
+        evs.push({ tone: v.leaseUntil < today ? "bad" : "info", from: v.leaseUntil, to: v.leaseUntil, label: `Istek ${ownershipLabel(v).toLowerCase()}a`, href: "vozilo/" + v.id });
+      }
+    }
+    if (showSrv) {
+      for (const s of servisi) {
+        if (s.vehicleId !== v.id || !s.date || s.date < firstDay.iso || s.date > lastDay.iso) continue;
+        evs.push({ tone: "info", from: s.date, to: s.date, label: s.kind || "Servis", href: "vozilo/" + v.id });
+      }
+      for (const k of kvarovi) {
+        if (k.vehicleId !== v.id) continue;
+        if (firstDay.iso <= today && today <= lastDay.iso) {
+          evs.push({ tone: "bad", from: today, to: today, label: (k.category ? k.category + " · " : "") + (k.text || "Kvar").slice(0, 26), href: "vozilo/" + v.id });
+        }
+      }
+    }
+    return { v, evs };
+  });
+
+  const filteredRows = calState.q.trim()
+    ? rows.filter((r) => matchHr(`${r.v.plate} ${r.v.make || ""} ${r.v.model || ""} ${ctx.userName(r.v.driverId)} ${ctx.branchName(r.v.branchId)} ${r.evs.map((e) => e.label).join(" ")}`, calState.q))
+    : rows;
+  const shownRows = (calState.freeOnly ? filteredRows.filter((r) => r.evs.length === 0) : filteredRows).slice(0, 24);
+  const canAdd = ctx.canDo("rezervacije", "unos");
+
+  return `
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Kalendar flote</h1>
+      <p class="page-description">Rezervacije, rokovi vozila i vozača, istek najma i servisi na jednom mjestu.</p>
+    </div>
+    ${canAdd ? `<button type="button" class="btn btn-primary" data-act="rz-new">${icon("plus", "icon-sm")} Nova rezervacija</button>` : ""}
+  </div>
+
+  <div class="cal-bar">
+    <div class="cal-seg">
+      ${[["day", "Dan"], ["week", "Tjedan"], ["month", "2 tjedna"]].map(([m, l]) =>
+        `<button type="button" class="cal-seg-btn ${calState.mode === m ? "on" : ""}" data-act="cal-mode" data-m="${m}">${l}</button>`
+      ).join("")}
+    </div>
+    <div class="cal-nav">
+      <button type="button" class="cal-nav-btn" data-act="rz-prev" aria-label="Prethodno">${icon("chevron-left", "icon-sm")}</button>
+      <button type="button" class="cal-nav-lbl" data-act="rz-today" title="Vrati na danas">${esc(rangeTitle)}</button>
+      <button type="button" class="cal-nav-btn" data-act="rz-next" aria-label="Sljedeće">${icon("chevron-right", "icon-sm")}</button>
+    </div>
+    <button type="button" class="cal-free-btn ${calState.freeOnly ? "on" : ""}" data-act="cal-free">${icon("check", "icon-sm")} Samo slobodna vozila</button>
+    <div class="cal-legend">
+      <span><i class="dot-res"></i>Rezervacija</span>
+      <span><i class="dot-bad"></i>Kvar / isteklo</span>
+      <span><i class="dot-info"></i>Servis / rok</span>
+    </div>
+  </div>
+
+  <div class="toolbar f2-toolbar-search">
+    ${searchFieldHtml({ input: "rz-search", clear: "rz-search-clr", value: calState.q, placeholder: "Pretraži vozilo, vozača, svrhu ili rok u kalendaru…", aria: "Pretraga kalendara" })}
+  </div>
+  <div class="cal-kinds">
+    ${[["sve", "Sve"], ["rezervacije", "Rezervacije"], ["rokovi", "Rokovi vozila"], ["servisi", "Servisi i kvarovi"], ["vozaci", "Rokovi vozača"]].map(([k, l]) =>
+      `<button type="button" class="chip ${calState.kind === k ? "on" : ""}" data-act="cal-kind" data-k="${k}">${l}</button>`
+    ).join("")}
+  </div>
+
+  <div class="cal-card">
+    <div class="cal-scroll">
+      <div class="cal-table" style="--cal-cols:${span}">
+        <div class="cal-row cal-head">
+          <div class="cal-vcol">Vozilo</div>
+          ${days.map((d) => `<div class="cal-dcol ${d.isToday ? "today" : ""}"><span>${d.wd} ${d.day}</span></div>`).join("")}
+        </div>
+        ${shownRows.map(({ v, evs }) => {
+          const dayCells = days.map((d) => {
+            const here = evs.filter((e) => e.from <= d.iso && d.iso <= e.to);
+            return `<div class="cal-cell ${d.isToday ? "today" : ""}">${here.slice(0, 2).map((e) =>
+              e.href
+                ? `<a class="cal-pill tone-${e.tone}" href="#/${esc(e.href)}" title="${esc(e.label)}">${esc(e.label)}</a>`
+                : `<button type="button" class="cal-pill tone-${e.tone}" ${e.act} title="${esc(e.label)}">${esc(e.label)}</button>`
+            ).join("")}</div>`;
+          }).join("");
+          return `<div class="cal-row">
+            <a class="cal-vcol cal-vlink" href="#/vozilo/${esc(v.id)}">
+              ${plateHtml(v.plate, v, { sm: true })}
+              <span class="cal-vsub">${esc(v.make)} ${esc(v.model)}</span>
+            </a>
+            ${evs.length === 0
+              ? `<div class="cal-free-span"><span class="cal-free-dot"></span>Slobodno cijelo razdoblje</div>`
+              : dayCells}
+          </div>`;
+        }).join("") || `<div class="empty" style="padding:28px">Nema vozila za zadani filtar.</div>`}
+      </div>
+    </div>
+  </div>
+
+  ${showDrv && driverDeadlines.length ? `<div class="flt-card" style="margin-top:14px">
+    <div class="flt-card-h"><span>Rokovi vozača (sljedećih 30 dana)</span><div class="flt-card-act"><a href="#/rokovi-vozaca">Svi vozači →</a></div></div>
+    <div class="cal-drv-list">${driverDeadlines.slice(0, 8).map((r) => {
+      const exp = r.date < today;
+      return `<a class="cal-drv-pill ${exp ? "bad" : "info"}" href="#/rokovi-vozaca"><b>${esc(ctx.userName(r.userId))}</b> · ${esc(rokLabel(r.type))} · ${fmtDate(r.date)}</a>`;
+    }).join("")}</div>
+  </div>` : ""}`;
 }
 
 function freeList(ctx) {

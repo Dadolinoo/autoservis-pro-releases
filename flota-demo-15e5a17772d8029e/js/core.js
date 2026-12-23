@@ -1,14 +1,19 @@
 /* Jezgra DH-Logix Flote: registar modula, usmjeravanje, upozorenja, školjka (sidebar/topbar/donja navigacija).
    Modul se dodaje ili izbacuje samo u modules/index.js — jezgra ne poznaje pojedine module. */
 import { store } from "./store.js";
+import { normalizeCountryCode, defaultCurrencyForBranch, defaultCurrencyForCountry } from "./valute.js";
 import * as db from "./db.js";
 import { refreshLicence, statusFor, statusText } from "./licence.js";
 import { APP_VERSION } from "./config.js";
-import { esc, icon, fmtNum, rng, todayISO, daysUntil, fromISO, iso, addDays } from "./util.js";
+import { esc, icon, fmtNum, fmtDate, rng, todayISO, daysUntil, fromISO, iso, addDays, plateHtml, fmtMeterShort, matchHr, costSearchText } from "./util.js";
+import { fmtMoney } from "./valute.js";
 import { MODULES } from "./modules/index.js";
 import { taskNotices, taskNoticeSignature, taskReadKey, readTaskNotices, markTaskNoticeRead } from "./task-notices.js";
 import { createNoticeAudio, createNoticeTracker, isFaultNotice } from "./notice-audio.js";
 import { popup, closeAllModals, initGalleries, toast, confirmBox, showPhoto, modal } from "./ui.js";
+import { animationsPrefOn, setAnimationsPref, initAnimationPrefs, notifyOutboxSynced , animationsEnabled } from "./animacije.js";
+import { getLang, setLang, initLangPref, t as i18nT, LANG_LABELS, SUPPORTED_LANGS } from "./i18n.js";
+import { flushPendingAccepts } from "./modules/danas.js";
 
 const handlers = {};
 let alertCache = null;
@@ -29,9 +34,16 @@ const ctx = {
   vehicles: () => store.col("vozila"),
   allVehicles: () => store.raw("vozila"),
   /** Vrste vozila po tvrtki (Postavke › Vozni park); zadano Dostavno, Teretno, Osobno. */
-  vehicleTypes() { const t = store.tenant.settings?.vehicleTypes; return Array.isArray(t) && t.length ? t : ["Dostavno", "Teretno", "Osobno"]; },
-  branches: () => store.raw("poslovnice").slice().sort((a, b) => (a.kind === "skladiste" ? -1 : 0) - (b.kind === "skladiste" ? -1 : 0) || (a.sort || 0) - (b.sort || 0) || (a.name || "").localeCompare(b.name || "", "hr")),
+  vehicleTypes() { const t = store.tenant.settings?.vehicleTypes; const base = Array.isArray(t) && t.length ? t : ["Osobno", "Kombi", "Dostavno", "Kamion", "Teretno", "Viljuškar", "Radni stroj"]; return base.includes("Viljuškar") ? base : [...base, "Viljuškar", "Radni stroj"]; },
+  branches: () => store.raw("poslovnice").slice().sort((a, b) => { const rank = (k) => k === "uprava" ? 0 : k === "skladiste" ? 1 : 2; return rank(a.kind) - rank(b.kind) || (a.sort || 0) - (b.sort || 0) || (a.name || "").localeCompare(b.name || "", "hr"); }),
   branchName(id) { return store.raw("poslovnice").find((b) => b.id === id)?.name || "—"; },
+  branchOf(id) { return store.raw("poslovnice").find((b) => b.id === id) || null; },
+  branchCountry(id) { const b = this.branchOf(id); return normalizeCountryCode(b?.country || b?.drzava || "HR"); },
+  defaultCurrency(vehicleId) { const v = this.vehicle(vehicleId) || store.raw("vozila").find((x) => x.id === vehicleId); const br = v ? this.branchOf(v.branchId) : null; return br ? defaultCurrencyForBranch(br) : defaultCurrencyForCountry(store.tenant?.settings?.country || "HR"); },
+  get lang() { let fb = "hr"; try { fb = store.tenant?.settings?.lang || "hr"; } catch { /* prije inita */ } return getLang({ fallback: fb }); },
+  t(key, vars) { return i18nT(key, vars, this.lang); },
+  setLang(code) { return setLang(code); },
+  langOptions: () => SUPPORTED_LANGS.map((k) => [k, LANG_LABELS[k] || k]),
   branchOptions(empty = "— bez poslovnice —") { return [["", empty], ...this.branches().map((b) => [b.id, b.name])]; },
   // P1-3: voditelj bira samo svoje poslovnice (bez „bez poslovnice” i bez tuđih)
   branchChoices() { return store.isVoditelj ? this.branches().filter((b) => store.myBranches.includes(b.id)).map((b) => [b.id, b.name]) : this.branchOptions(); },
@@ -40,7 +52,11 @@ const ctx = {
   vehicleFull(id) { const v = this.vehicle(id); return v ? `${v.plate} · ${v.make} ${v.model}` : "—"; },
   userName(id) { return store.tenant.users.find((u) => u.id === id)?.name || "—"; },
   myVehicle() { return this.vehicles().find((v) => v.driverId === store.user.id); },
-  drivers: () => store.tenant.users.filter((u) => u.role === "driver" && u.active !== false && (!store.branchFilter || u.branchId === store.branchFilter)),
+  drivers: () => {
+    const bf = store.branchFilter, cf = store.countryFilter;
+    const allowed = bf ? new Set([bf]) : cf ? new Set(store.raw("poslovnice").filter((b) => normalizeCountryCode(b.country || b.drzava || "HR") === cf).map((b) => b.id)) : null;
+    return store.tenant.users.filter((u) => u.role === "driver" && u.active !== false && (!allowed || allowed.has(u.branchId)));
+  },
   driverOptions() { return this.drivers().map((u) => [u.id, u.name]); },
   vehicleOfDriver(id) { return this.vehicles().find((v) => v.driverId === id); },
   /** Vozila bez stalno zaduženog vozača = zajednička (mogu se rezervirati). */
@@ -114,14 +130,46 @@ function parseHash() {
   return { route: decodeURIComponent(route), param: decodeURIComponent(param) };
 }
 const SIMPLE_NAV = true;
-const SIMPLE_OFFICE = [["danas", "Danas", "layout-dashboard"], ["vozila", "Vozila", "truck"], ["zadaci", "Zadaci", "clipboard-list"], ["troskovi", "Troškovi", "receipt"], ["postavke", "Postavke", "settings"], ["pin-vozac", "PIN za vozača", "shield-check"]]; // PIN samo u demou (pagesFor)
-const SIMPLE_DRIVER = [["moj-kvar", "Prijavi kvar", "shield-alert"], ["moje-gorivo", "Unesi trošak/gorivo", "fuel"], ["moji-zadaci", "Moji zadaci", "clipboard-list"]];
-const DEFAULT_ROUTE = { admin: "danas", driver: "moji-zadaci" };
+export const MOBILE_OFFICE_MAIN = ["danas", "vozila", "zadaci", "troskovi"];
+const SIMPLE_OFFICE = [
+  ["danas", "Pregled", "layout-dashboard"],
+  ["poslovnice", "Poslovnice", "building-2"],
+  ["vozila", "Vozila", "truck"],
+  ["rokovi-vozaca", "Vozači", "users"],
+  ["rezervacije", "Kalendar", "calendar-days"],
+  ["zadaci", "Zadaci", "clipboard-list"],
+  ["troskovi", "Gorivo", "fuel"],
+  ["nalozi", "Putni nalozi", "route"],
+];
+const SIMPLE_OFFICE_BOTTOM = [
+  ["postavke", "Postavke", "settings"],
+];
+const SIMPLE_DRIVER = [
+  ["vozac-pocetna", "Početna", "layout-dashboard"],
+  ["moji-zadaci", "Zadaci", "clipboard-list"],
+  ["moje-vozilo", "Vozilo", "truck"],
+  ["moje-poruke", "Poruke", "users"],
+];
+const DEFAULT_ROUTE = { admin: "danas", driver: "vozac-pocetna" };
 
-// Novi izgled Pregleda: prebacivanje svijetle i tamne teme (zadano tamna, izbor se pamti na uređaju)
+// Korak 1: svijetla tema (#f4f6fa) + tamna tema (#0b1020) + opcija „Veći tekst” (pamti se u localStorage)
 const THEME_KEY = "dh-logix-flota.tema";
-const themeLight = () => { try { return localStorage.getItem(THEME_KEY) === "svijetla"; } catch { return false; } };
-function applyTheme() { const l = themeLight(); document.documentElement.dataset.theme = l ? "svijetla" : "tamna"; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = l ? "#F4F6FA" : "#080F20"; }
+const TEXT_SIZE_KEY = "dh-logix-flota.veci-tekst";
+const SIDEBAR_KEY = "dh-logix-flota.sazmi";
+const themeLight = () => { try { return localStorage.getItem(THEME_KEY) !== "tamna"; } catch { return true; } };
+const largeText = () => { try { return localStorage.getItem(TEXT_SIZE_KEY) === "1"; } catch { return false; } };
+const sidebarCollapsed = () => { try { return localStorage.getItem(SIDEBAR_KEY) === "1"; } catch { return false; } };
+function applyTheme() {
+  const l = themeLight();
+  document.documentElement.dataset.theme = l ? "svijetla" : "tamna";
+  document.documentElement.dataset.textSize = largeText() ? "veci" : "normal";
+  document.documentElement.dataset.sidebar = sidebarCollapsed() ? "collapsed" : "open";
+  initAnimationPrefs(document);
+  let _tl = "hr"; try { _tl = store.tenant?.settings?.lang || "hr"; } catch { /* store još nije učitan */ }
+  initLangPref({ fallback: _tl, doc: document });
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = l ? "#EEF4FB" : "#080F20";
+}
 applyTheme();
 const NAV_KEY = "dh-logix-flota.nav";
 const navOpen = () => { try { return JSON.parse(localStorage.getItem(NAV_KEY) || "{}"); } catch { return {}; } };
@@ -131,9 +179,16 @@ function navModel(role) {
   // PER-142 (Damir 17:05): jednostavan raspored – ured ima 4 dijela, vozač 3 gumba. Ostale stranice ostaju dostupne iz kartica i poveznica.
   if (SIMPLE_NAV) {
     const all = pagesFor(role);
-    const pick = (routes) => routes.map(([r, title, ic]) => { const p = all.find((x) => x.route === r); return p ? { ...p, title, short: title, icon: ic || p.icon } : null; }).filter(Boolean);
-    const items = role === "admin" ? pick(SIMPLE_OFFICE).filter((p) => p.route !== "postavke" || store.isUprava || (!store.preview && store.isOdjel && canDo("poslovnice", "pregled"))) : pick(SIMPLE_DRIVER);
-    return { nav: items, main: items, rest: [] };
+    const pick = (routes) => routes.map(([r, title, ic]) => { const p = all.find((x) => x.route === r); return p ? { ...p, title, short: title.split(" ")[0], icon: ic || p.icon } : null; }).filter(Boolean);
+    if (role === "admin") {
+      const mainNav = pick(SIMPLE_OFFICE);
+      const bottomNav = pick(SIMPLE_OFFICE_BOTTOM).filter((p) => p.route !== "postavke" || store.isUprava || (!store.preview && store.isOdjel && canDo("poslovnice", "pregled")));
+      const mobileMain = mainNav.filter((p) => MOBILE_OFFICE_MAIN.includes(p.route));
+      const mobileRest = [...mainNav.filter((p) => !mobileMain.includes(p)), ...bottomNav];
+      return { nav: mainNav, bottomNav, main: mobileMain, rest: mobileRest };
+    }
+    const items = pick(SIMPLE_DRIVER);
+    return { nav: items, bottomNav: [], main: items, rest: [] };
   }
   let nav = pagesFor(role).filter((p) => p.nav);
   nav = role === "admin"
@@ -161,9 +216,11 @@ function currentTaskNotices() {
   return taskNotices(store.taskRows, { companyId, userId, role }).filter((n) => !read.has(n.key));
 }
 let taskFocusHash = "";
+let focusHash = "";
+let lastRouteKey = "";
 function render() {
   alertCache = null;
-  if (!store.ready) { const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
+  if (!store.ready) { lastRouteKey = ""; focusHash = ""; const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
   applyBrand();
   const root = document.getElementById("root");
   const role = store.role;
@@ -171,7 +228,7 @@ function render() {
   let { route, param } = parseHash();
   let page = pages.find((p) => p.route === route);
   if (!page) { page = pages.find((p) => p.route === DEFAULT_ROUTE[role]) || pages[0]; route = page.route; }
-  const { nav, main, rest } = navModel(role);
+  const { nav, bottomNav = [], main, rest } = navModel(role);
   const alertCount = role === "admin" ? ctx.alerts().length : 0;
   const unreadN = store.unread().length;
   const taskPending = currentTaskNotices();
@@ -180,58 +237,94 @@ function render() {
   const soundAction = soundReady ? "Isključi zvuk obavijesti" : "Uključi i isprobaj zvuk obavijesti";
   const badgeFor = (p) => pageBadge(p) + (["zadaci", "zahtjevi", "moji-zadaci"].includes(p.route) ? taskPending.length : 0);
   const countBadge = (p) => { const n = p.route === "upozorenja" ? alertCount : badgeFor(p); return n ? `<span class="badge-count">${n}</span>` : ""; };
-  const isNavActive = (p) => p.route === route || (p.route === "troskovi" && (route === "potrosnja-vozila" || route === "izvjestaj-mjesecni"));
-  const navItem = (p) => `<a class="nav-item ${isNavActive(p) ? "active" : ""}" href="#/${p.route}" ${isNavActive(p) ? 'aria-current="page"' : ""}>${icon(p.icon, "icon-md")}<span class="nav-label">${esc(p.title)}</span>${countBadge(p)}</a>`;
-  const navHtml = role !== "admin" || SIMPLE_NAV ? nav.map(navItem).join("") : GROUPS.map(([id, label]) => {
-    const items = nav.filter((p) => (p.group || "") === id); if (!items.length) return "";
-    if (!id) return items.map(navItem).join("");
-    const isOpen = items.some((p) => p.route === route) || navOpen()[id] !== false;
-    const n = items.reduce((s, p) => s + (p.route === "upozorenja" ? alertCount : pageBadge(p)), 0);
-    return `<div class="nav-group ${isOpen ? "open" : ""}"><button class="nav-group-head" data-act="nav-group" data-g="${id}" aria-expanded="${isOpen}">${esc(label)}${!isOpen && n ? `<span class="badge-count">${n}</span>` : ""}<span class="ng-chev">${icon("chevron-down")}</span></button>${isOpen ? `<div class="nav-group-items">${items.map(navItem).join("")}</div>` : ""}</div>`;
-  }).join("");
-  const one = (p) => `<a class="bn-item ${isNavActive(p) ? "on" : ""}" href="#/${p.route}">${icon(p.icon)}<span>${esc(p.short || p.title)}</span>${badgeFor(p) ? `<span class="badge-count">${badgeFor(p)}</span>` : ""}</a>`;
-  const bn = main.map(one).join("") + (rest.length ? `<button class="bn-item ${rest.some((p) => p.route === route) ? "on" : ""}" data-act="more">${icon("ellipsis")}<span>Više</span></button>` : "");
+  const isNavActive = (p) => p.route === route
+    || (p.route === "danas" && (route === "pregled" || route === "upozorenja" || route === "potvrde"))
+    || (p.route === "poslovnice" && route === "poslovnica")
+    || (p.route === "vozila" && (route === "vozilo" || route === "gume" || route === "km" || route === "dokumenti" || route === "primopredaja" || route === "stete"))
+    || (p.route === "rokovi-vozaca" && (route === "kazne" || route === "pin-vozac"))
+    || (p.route === "rezervacije" && (route === "rokovi" || route === "servisi"))
+    || (p.route === "zadaci" && (route === "kvarovi" || route === "zahtjevi" || route === "poruke"))
+    || (p.route === "troskovi" && (route === "potrosnja-vozila" || route === "izvjestaj-mjesecni" || route === "uvoz" || route === "potrosnja"))
+    || (p.route === "postavke" && (route === "prava" || route === "servis-veza"));
+  const mobileSet = new Set(main.map((p) => p.route));
+  const dockItem = (p) => {
+    const cls = ["bn-item", isNavActive(p) ? "on" : "", !mobileSet.has(p.route) ? "bn-desktop-only" : ""].filter(Boolean).join(" ");
+    return `<a class="${cls}" href="#/${p.route}"${isNavActive(p) ? ' aria-current="page"' : ""}>${icon(p.icon)}<span>${esc(p.title)}</span>${badgeFor(p) ? `<span class="badge-count">${badgeFor(p)}</span>` : ""}</a>`;
+  };
+  const dockItems = role === "admin" ? nav : main;
+  const bn = dockItems.map(dockItem).join("")
+    + (rest.length ? `<button type="button" class="bn-item bn-mobile-only ${rest.some((p) => isNavActive(p)) ? "on" : ""}" data-act="more">${icon("ellipsis")}<span>Više</span></button>` : "");
+  const canSettings = bottomNav.some((p) => p.route === "postavke");
+  const hr = new Date().getHours();
+  const greetWord = hr < 11 ? "Dobro jutro" : hr < 18 ? "Dobar dan" : "Dobra večer";
+  const firstName = String(store.user.name || "").trim().split(/\s+/)[0] || "";
+  const headingText = ["danas", "pregled", "vozac-pocetna"].includes(route) && firstName ? `${greetWord}, ${firstName}` : page.title;
+  const logoSrc = store.tenant.settings?.logo;
+  const hasLogo = logoSrc && /^data:image\/(png|jpeg|webp);base64,/.test(logoSrc);
+  const isLight = themeLight();
 
   const pv = store.preview;
+  const routeKey = `${route}|${param || ""}`;
+  const isNewRoute = routeKey !== lastRouteKey;
+  lastRouteKey = routeKey;
   const roCls = role !== "admin" ? "" : ["unos", "izmjena", "odobravanje"].filter((a) => !canDo(page.module, a)).map((a) => " ro-" + a).join("");
+  const _act = typeof document !== "undefined" ? document.activeElement : null;
+  const _keepInp = _act && _act.tagName === "INPUT" && _act.dataset?.input ? { key: _act.dataset.input, s: _act.selectionStart, e: _act.selectionEnd } : null;
   root.innerHTML = `
   ${pv ? `<div class="preview-bar" role="status">${icon("users")} <span>Pregled kao: <b>${esc(pv.name)}</b> · ${pv.dbRole === "odjel" ? "Odjel flote" : "Voditelj"} · ${esc(pv.dbRole === "odjel" ? "cijela tvrtka" : ((pv.branches || []).map((b) => ctx.branchName(b)).join(", ") || "bez poslovnica"))}. Vidiš izbornik i module kao on; podaci su i dalje tvoji.</span><button class="btn btn-small btn-secondary" data-act="preview-exit">Izađi iz pregleda</button></div>` : ""}
   ${topBanner()}
   <div class="app"><div class="app-shell">
-    <aside class="sidebar">
-      <div class="sidebar-brand">${brandLogo()}
-        <div class="sidebar-brand-text"><div class="sidebar-brand-title">DH-Logix Flota</div><div class="sidebar-brand-subtitle">${esc(store.tenant.name)}</div></div></div>
-      <nav class="sidebar-nav" aria-label="Izbornik">${navHtml}</nav>
-      <div class="sidebar-footer">© 2026 DH-Logix, Damir Hranilović.<br>Sva prava pridržana.</div>
-    </aside>
     <main class="main-content">
-      <header class="topbar">
-        <div class="topbar-left"><div><div class="topbar-title">${esc(page.title)}</div>${route === "pregled" ? `<div class="topbar-subtitle pregled-sub">${esc(store.tenant.name)} · Sljedećih ${ctx.warnDays} dana</div>` : ""}<div class="topbar-subtitle mobile-only">${esc(store.tenant.name)}</div></div></div>
-        <div class="topbar-right">
-          ${role === "admin" && moduleOn("upozorenja") ? `<a class="icon-button" href="#/upozorenja" aria-label="Upozorenja">${icon("bell", "icon-md")}${alertCount ? `<span class="dot">${alertCount}</span>` : ""}</a>` : ""}
-          <button class="icon-button" data-act="tema" aria-pressed="${themeLight()}" aria-label="${themeLight() ? "Prebaci na tamnu temu" : "Prebaci na svijetlu temu"}" title="${themeLight() ? "Tamna tema" : "Svijetla tema"}">${icon(themeLight() ? "moon" : "sun", "icon-md")}</button>
-          ${branchSelect(role)}${syncChip()}
-          <button type="button" class="icon-button" data-act="zvuk" aria-pressed="${soundReady}" aria-label="${soundAction}" title="${soundAction}">${icon(soundReady ? "volume-2" : "volume-x", "icon-md")}</button>
-          <button class="icon-button" data-act="logout" aria-label="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}" title="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}">${icon("log-out", "icon-md")}</button>
-          <div class="who"><b>${esc(store.user.name)}</b><span class="role-tag">${role !== "admin" ? "Vozač" : pv ? (pv.dbRole === "odjel" ? "Odjel flote (pregled)" : "Voditelj (pregled)") : store.isUprava ? "Uprava" : store.isOdjel ? "Odjel flote" : "Voditelj poslovnice"}</span></div>
+      <header class="topbar f2-topbar">
+        <div class="f2-topbar-left">
+          ${hasLogo ? `<div class="f2-brand-logo"><img src="${logoSrc}" alt=""></div>` : ""}
+          <div class="f2-topbar-titles">
+            <div class="f2-kicker">DH-Logix Flota · ${esc(store.tenant.name)}</div>
+            <div class="topbar-title">${esc(headingText)}</div>
+          </div>
+        </div>
+        <div class="f2-topbar-right">
+          ${role === "admin" ? `<button type="button" class="cmdk-btn" data-act="cmdk" aria-label="Brza pretraga (Ctrl+K)"><span class="cmdk-left">${icon("search", "icon-sm")}<span class="cmdk-txt">Traži…</span></span><span class="cmdk-kbd">Ctrl+K</span></button>` : ""}
+          ${countrySelect(role)}${branchSelect(role)}
+          <button type="button" class="f2-theme-toggle" data-act="tema" aria-pressed="${isLight}" aria-label="${isLight ? "Prebaci na tamnu temu" : "Prebaci na svijetlu temu"}" title="${isLight ? "Prebaci na tamnu temu" : "Prebaci na svijetlu temu"}"><span class="f2-theme-seg${isLight ? " on" : ""}">${icon("sun", "icon-sm")}</span><span class="f2-theme-seg${!isLight ? " on" : ""}">${icon("moon", "icon-sm")}</span></button>
+          ${syncChip()}
+          ${role === "admin" && moduleOn("upozorenja") ? `<a class="icon-button" href="#/upozorenja" aria-label="Upozorenja" title="Upozorenja">${icon("bell", "icon-sm")}${alertCount ? `<span class="dot">${alertCount}</span>` : ""}</a>` : ""}
+          <button type="button" class="icon-button" data-act="zvuk" aria-pressed="${soundReady}" aria-label="${soundAction}" title="${soundAction}">${icon(soundReady ? "volume-2" : "volume-x", "icon-sm")}</button>
+          ${canSettings ? `<a class="icon-button" href="#/postavke" aria-label="Postavke" title="Postavke">${icon("settings", "icon-sm")}</a>` : ""}
+          <button type="button" class="icon-button" data-act="logout" aria-label="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}" title="${demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava"}">${icon("log-out", "icon-sm")}</button>
         </div>
       </header>
-      ${taskNewest ? `<aside class="task-notice" aria-label="Obavijesti o zadacima">
+      ${taskNewest && !["vozac-pocetna", "moj-kvar", "moji-km", "moje-gorivo", "moja-voznja"].includes(route) ? `<aside class="task-notice" aria-label="Obavijesti o zadacima">
         <div class="task-notice-copy" role="status"><strong>${esc(taskNewest.title)}${taskPending.length > 1 ? ` <span>· +${taskPending.length - 1}</span>` : ""}</strong><span>${esc(taskNewest.text)}</span></div>
-        <button type="button" class="btn btn-primary btn-small" data-act="task-notice-open" data-id="${esc(taskNewest.id)}">Otvori zadatak</button>
+        <button type="button" class="btn btn-secondary btn-small" data-act="task-notice-open" data-id="${esc(taskNewest.id)}">Otvori zadatak</button>
       </aside>` : ""}
-      <div class="page page-enter${roCls}" id="page" data-module="${esc(page.module)}">${safe(() => page.render(ctx, param), page)}</div>
+      <div class="page${isNewRoute ? " page-enter f2-route-enter" : ""}${roCls}" id="page" data-module="${esc(page.module)}">${safe(() => page.render(ctx, param), page)}</div>
       <footer class="app-footer">© 2026 DH-Logix, Damir Hranilović. Sva prava pridržana.</footer>
     </main>
   </div></div>
-  <nav class="bottom-nav" aria-label="Glavna navigacija">${bn}</nav>`;
+  <div class="f2-dock">
+    <nav class="bottom-nav f2-dock-pill" aria-label="Glavna navigacija">${bn}</nav>
+    ${role === "admin" ? `<button type="button" class="f2-dock-plus" data-act="quick-add" aria-label="Brzo dodaj" title="Brzo dodaj">${icon("plus", "icon-md")}</button>` : ""}
+  </div>`;
   const taskPage = route === "zahtjevi" || route === "moji-zadaci";
   if (taskPage && param && taskFocusHash !== location.hash) {
     taskFocusHash = location.hash;
     const target = root.querySelector("[data-task-target]");
     if (target) { target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" }); }
     else window.scrollTo(0, 0);
-  } else if (!taskPage || !param) { taskFocusHash = ""; window.scrollTo(0, 0); }
+  } else if (param && focusHash !== location.hash) {
+    taskFocusHash = "";
+    const focusEl = [...root.querySelectorAll("[data-focus-id]")].find((el) => el.dataset.focusId === param);
+    if (focusEl) {
+      focusHash = location.hash;
+      focusEl.classList.add("f2-focus-hit");
+      focusEl.scrollIntoView({ block: "center" });
+    } else if (!_keepInp) window.scrollTo(0, 0);
+  } else if (!taskPage || !param) { taskFocusHash = ""; if (!param) focusHash = ""; if (!_keepInp) window.scrollTo(0, 0); }
+  if (_keepInp) {
+    const _el = root.querySelector(`input[data-input="${_keepInp.key}"]`);
+    if (_el) { _el.focus(); try { _el.setSelectionRange(_keepInp.s ?? _el.value.length, _keepInp.e ?? _el.value.length); } catch { /* ok */ } }
+  }
   document.title = `${page.title} · DH-Logix Flota`;
   maybeShowNotice();
   syncNoticeAudio(taskPending);
@@ -427,20 +520,110 @@ function topBanner() {
   const show = s.state === "grace" || s.state === "expired" || (store.role === "admin" && (s.state === "trial" || s.state === "expiring"));
   return show ? '<div class="demo-banner lic-' + t.tone + '"><a href="#/postavke">' + esc(t.text) + '</a></div>' : "";
 }
+const COUNTRY_META = {
+  HR: { tag: "HR", name: "Hrvatska", cur: "EUR" },
+  BA: { tag: "BIH", name: "Bosna i Hercegovina", cur: "KM" },
+  BIH: { tag: "BIH", name: "Bosna i Hercegovina", cur: "KM" },
+  RS: { tag: "SRB", name: "Srbija", cur: "RSD" },
+  SRB: { tag: "SRB", name: "Srbija", cur: "RSD" },
+  ME: { tag: "MNE", name: "Crna Gora", cur: "EUR" },
+  MNE: { tag: "MNE", name: "Crna Gora", cur: "EUR" },
+  SI: { tag: "SLO", name: "Slovenija", cur: "EUR" },
+  SLO: { tag: "SLO", name: "Slovenija", cur: "EUR" },
+};
+let countryMenuOpen = false;
+export function renderCountrySelectHtml({ role = "admin", countries = [], countryFilter = "", branchFilter = "", branches = [], open = false } = {}) {
+  if (role !== "admin") return "";
+  const cs = Array.isArray(countries) ? countries : [];
+  if (cs.length <= 1) return "";
+  const cur = countryFilter || "";
+  const curMeta = cur ? (COUNTRY_META[cur] || { tag: cur, name: cur, cur: "EUR" }) : null;
+  const label = curMeta ? curMeta.tag + " · " + curMeta.name : "Sve države";
+  const bs = (branches || []).filter((b) => !cur || normalizeCountryCode(b.country || b.drzava || "HR") === cur);
+  const bf = branchFilter || "";
+  return '<div class="drz-wrap">'
+    + '<button type="button" class="drz-btn" data-act="country-menu" aria-expanded="' + !!open + '" aria-label="Država i poslovnica">'
+    + '<span class="drz-globe">' + icon("layers", "icon-sm") + '</span>'
+    + '<span>' + esc(label) + '</span>'
+    + icon(open ? "chevron-up" : "chevron-down", "icon-sm")
+    + '</button>'
+    + (open ? '<div class="drz-dd" role="menu">'
+      + '<div class="drz-h">Država</div>'
+      + '<button type="button" class="drz-o' + (!cur ? " on" : "") + '" data-act="pick-country" data-c=""><span>Sve države</span><small>EUR</small></button>'
+      + '<div class="drz-hr"></div>'
+      + cs.map((c) => {
+        const m = COUNTRY_META[c] || { tag: c, name: c, cur: "EUR" };
+        return '<button type="button" class="drz-o' + (cur === c ? " on" : "") + '" data-act="pick-country" data-c="' + esc(c) + '"><span class="drz-cc">' + esc(m.tag) + '</span><span>' + esc(m.name) + '</span><small>' + esc(m.cur) + '</small></button>';
+      }).join("")
+      + '<div class="drz-hr"></div>'
+      + '<div class="drz-h">Poslovnica</div>'
+      + '<button type="button" class="drz-o' + (!bf ? " on" : "") + '" data-act="pick-branch" data-b=""><span>Sve poslovnice</span><small>' + bs.length + '</small></button>'
+      + bs.map((b) => '<button type="button" class="drz-o' + (bf === b.id ? " on" : "") + '" data-act="pick-branch" data-b="' + esc(b.id) + '"><span>' + esc(b.name) + '</span><small>›</small></button>').join("")
+      + '</div>' : "")
+    + '</div>';
+}
+function countrySelect(role) {
+  return renderCountrySelectHtml({
+    role,
+    countries: store.countries(),
+    countryFilter: store.countryFilter,
+    branchFilter: store.branchFilter,
+    branches: ctx.branches(),
+    open: countryMenuOpen,
+  });
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => { if (countryMenuOpen && !e.target?.closest?.(".drz-wrap")) { countryMenuOpen = false; render(); } });
+  document.addEventListener("keydown", (e) => { if (countryMenuOpen && e.key === "Escape") { countryMenuOpen = false; render(); } });
+}
 function branchSelect(role) {
   if (role !== "admin") return "";
-  const bs = ctx.branches(); if (!bs.length) return "";
+  if (store.countries().length > 1) return "";
+  const cf = store.countryFilter;
+  const bs = ctx.branches().filter((b) => !cf || normalizeCountryCode(b.country || b.drzava || "HR") === cf);
+  if (!bs.length) return "";
   const cur = store.branchFilter;
   return '<select class="select branch-pick" data-input="branch-filter" aria-label="Poslovnica">' + '<option value="">Sve poslovnice</option>' + bs.map((b) => '<option value="' + esc(b.id) + '"' + (b.id === cur ? " selected" : "") + ">" + esc(b.name) + "</option>").join("") + "</select>";
 }
 function syncChip() { return '<span id="sync-slot">' + syncChipInner() + "</span>"; }
 function refreshChip() { const el = document.getElementById("sync-slot"); if (el) el.innerHTML = syncChipInner(); }
-function syncChipInner() {
-  const n = store.pending; const off = !navigator.onLine; const rj = store.rejected.length;
-  const rejChip = rj ? '<span class="sync-chip rej" role="button" tabindex="0" data-act="outbox-rejected" title="Oblak nije prihvatio ' + rj + " " + izmjena(rj) + ' – dodirni za razlog">' + icon("triangle-alert") + " " + rj + "</span>" : "";
-  if (db.outbox.migrationPending) return '<span class="sync-chip rej" role="button" tabindex="0" data-act="outbox-migration" title="Pohrana je puna – slanje je zaustavljeno, ' + n + " " + izmjena(n) + ' čeka na uređaju">' + icon("triangle-alert") + (n ? " " + n : "") + "</span>" + rejChip;
-  if (!n && !off) return rejChip;
-  return '<span class="sync-chip ' + (off ? "off" : "") + '" title="' + (off ? "Nema veze — izmjene se spremaju na uređaju" : "Šaljem izmjene") + '">' + icon(off ? "wifi-off" : "cloud") + (n ? " " + n : "") + "</span>" + rejChip;
+let lastPullFailed = false;
+let lastPullConfirmed = false;
+export function renderSyncChipHtml({ pending = 0, online = true, rejectedCount = 0, migrationPending = false, pullFailed = false, pullConfirmed = false } = {}) {
+  const n = +pending || 0;
+  const rj = +rejectedCount || 0;
+  if (migrationPending) {
+    return '<span class="f2-status-pill err" role="button" tabindex="0" data-act="outbox-migration" title="Pohrana je puna – slanje je zaustavljeno, ' + n + " " + izmjena(n) + ' čeka na uređaju"><span class="f2-status-dot"></span><span>Pohrana puna' + (n ? " · " + n : "") + "</span></span>";
+  }
+  if (!online && rj > 0) {
+    return '<span class="f2-status-pill err" role="button" tabindex="0" data-act="outbox-rejected" title="Nema veze; oblak nije prihvatio ' + rj + " " + izmjena(rj) + ' – dodirni za razlog"><span class="f2-status-dot"></span><span>Offline · Odbijeno ' + rj + (n ? " · čeka " + n : "") + "</span></span>";
+  }
+  if (!online) {
+    return '<span class="f2-status-pill off" title="Nema veze — izmjene se spremaju na uređaju"><span class="f2-status-dot"></span><span>Offline' + (n ? " · " + n : "") + "</span></span>";
+  }
+  if (rj > 0) {
+    return '<span class="f2-status-pill err" role="button" tabindex="0" data-act="outbox-rejected" title="Oblak nije prihvatio ' + rj + " " + izmjena(rj) + ' – dodirni za razlog"><span class="f2-status-dot"></span><span>Odbijeno · ' + rj + "</span></span>";
+  }
+  if (pullFailed) {
+    return '<span class="f2-status-pill err" title="Zadnje osvježavanje iz oblaka nije uspjelo"><span class="f2-status-dot"></span><span>Greška sinkronizacije</span></span>';
+  }
+  if (n > 0) {
+    return '<span class="f2-status-pill pending" title="Šaljem izmjene u oblak"><span class="f2-status-dot"></span><span>Čeka slanje · ' + n + "</span></span>";
+  }
+  if (!pullConfirmed) {
+    return '<span class="f2-status-pill off" title="Povezano — čekam potvrdu sinkronizacije"><span class="f2-status-dot"></span><span>Online</span></span>';
+  }
+  return '<span class="f2-status-pill" title="Povezano i sinkronizirano"><span class="f2-status-dot"></span><span>Online<span class="f2-status-extra"> · sinkronizirano</span></span></span>';
+}
+export function syncChipInner() {
+  return renderSyncChipHtml({
+    pending: store.pending,
+    online: typeof navigator === "undefined" ? true : navigator.onLine,
+    rejectedCount: store.rejected.length,
+    migrationPending: !!db.outbox.migrationPending,
+    pullFailed: lastPullFailed,
+    pullConfirmed: lastPullConfirmed || db.isDemo,
+  });
 }
 /* ---------- FLT-001: izmjene koje oblak nije prihvatio ---------- */
 const COLL_LABEL = { km: "Kilometri", troskovi: "Trošak / gorivo", nalozi: "Putni nalog", kvarovi: "Kvar", stete: "Šteta", rezervacije: "Rezervacija", primopredaje: "Primopredaja", obavijesti: "Obavijest", rokovi: "Rok", servisi: "Servis", gume: "Gume", kazne: "Kazna", dokumenti: "Dokument" };
@@ -487,13 +670,13 @@ ctx.on("outbox-migration", () => migrationWarn());
 let migrationWarned = false;
 /** Pošalji red i javi odbijene jednom porukom (umjesto tihe greške). */
 async function flushReport() {
-  let n = 0, unsaved = 0, conflicts = 0; const sent = await db.flush(store.meta.companyId, (it, e, info) => { n++; if (e?.code === "FLOTA_SUKOB") conflicts++; if (info && info.saved === false) unsaved++; });
+  if (db.isDemo) return; let n = 0, unsaved = 0, conflicts = 0; const sent = await db.flush(store.meta.companyId, (it, e, info) => { n++; if (e?.code === "FLOTA_SUKOB") conflicts++; if (info && info.saved === false) unsaved++; });
   if (n) popup({ icon: "triangle-alert", tone: "danger", title: conflicts === n ? (n === 1 ? "Sukob: zapis je u međuvremenu izmijenjen" : n + " " + izmjena(n) + " u sukobu") : n === 1 ? "Izmjena nije spremljena u oblak" : n + " " + izmjena(n) + " " + nisuSpremljene(n) + " u oblak",
     text: (conflicts ? "Netko je u međuvremenu izmijenio isti zapis (sync, #1) – tvoja izmjena nije prepisala njegovu. " : "") + "Sačuvane su na ovom uređaju. Dodirnite „Prikaži” za razlog." + (unsaved ? " ⚠️ Pohrana je puna pa razlog odbijanja nije spremljen na uređaju; odbijena izmjena neće se slati automatski – oslobodite prostor ili je pošaljite ručno." : ""),
     actions: [{ label: "Kasnije" }, { label: "Prikaži", primary: true, run: () => showRejected() }] });
   // FLT-015: upozorenje jednom po otvaranju dok prijenos nije dovršen
   if (db.outbox.migrationPending) { if (!migrationWarned) { migrationWarned = true; migrationWarn(); } } else migrationWarned = false;
-  if (sent > 0) appliedSeq = ++pullSeq;
+  if (sent > 0) { appliedSeq = ++pullSeq; if (livePending) liveAgain = true; }
   refreshChip();
   return sent;
 }
@@ -532,50 +715,77 @@ window.addEventListener("storage", (e) => {
   if (e.key === taskReadKey(companyId, userId)) render();
 });
 ctx.on("branch-filter", (el) => { store.setBranchFilter(el.value); render(); });
+ctx.on("country-filter", (el) => { store.setCountryFilter(el.value); render(); });
+ctx.on("country-menu", () => { countryMenuOpen = !countryMenuOpen; render(); });
+ctx.on("pick-country", (el) => { countryMenuOpen = false; store.setCountryFilter(el.dataset.c || ""); render(); });
+ctx.on("pick-branch", (el) => { countryMenuOpen = false; store.setBranchFilter(el.dataset.b || ""); render(); });
 ctx.on("logout", () => confirmBox({ title: "Odjaviti se?", text: (store.pending ? "Na ovom uređaju čeka " + store.pending + " neposlanih izmjena. Pošalji ih prije odjave (treba veza)." : (demoAccounts() ? "Vratit ćete se na odabir uloge." : "Za ponovnu prijavu trebat će korisničko ime i lozinka.")) + (store.rejected.length ? " Oblak nije prihvatio " + store.rejected.length + " " + izmjena(store.rejected.length) + ": ostaju sačuvane na ovom uređaju i ponovno se prikazuju nakon prijave." : ""), okLabel: demoAccounts() ? "Odjava / promijeni ulogu" : "Odjava", danger: true, onOk: async () => {
   if (store.pending) { await flushReport(); if (store.pending) { toast("Izmjene još nisu poslane. Spoji se na internet pa probaj ponovno."); return; } }
   stopLive();
   noticeTracker.reset();
-  const uid = store.meta?.userId; loadCtl?.abort(); loadCtl = null; appliedSeq = ++pullSeq; await db.signOut(); if (uid) store.forget(uid); store.clear(); lastSig = ""; clearInterval(syncTimer); syncTimer = null; location.hash = "#/"; render();
+  const uid = store.meta?.userId; loadCtl?.abort(); loadCtl = null; appliedSeq = ++pullSeq; resetPullState(); await db.signOut(); if (uid) store.forget(uid); store.clear(); lastSig = ""; clearInterval(syncTimer); syncTimer = null; location.hash = "#/"; render();
 } }));
 
 /* ---------- Učitavanje i sinkronizacija ---------- */
 // PER-142: potpis uključuje uloge, prava i poslovnice članova – inače se promjena prava (bez promjene zapisa) ne učita dok se ne promijeni neki zapis
 const sigOf = (rows) => taskNoticeSignature(rows.records) + "|" + JSON.stringify(rows.records.filter((r) => r.collection === "obavijesti" && isFaultNotice(r.data)).map((r) => [r.id, r.data.read, r.updated_at]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))) + "|" + rows.records.length + "|" + rows.vehicles.length + "|" + rows.members.length + "|" + rows.branches.length + "|" + rows.members.map((m) => m.user_id + ":" + m.role + ":" + m.active + ":" + JSON.stringify(m.rights ?? null)).sort().join(",") + "|" + (rows.memberBranches || []).map((x) => x.user_id + ":" + x.branch_id).sort().join(",") + "|" + [rows.company.updated_at, ...rows.records.slice(0, 1).map((r) => r.updated_at), ...rows.vehicles.map((v) => v.updated_at).sort().slice(-1)].join("|");
-async function pull(userId) {
-  const ctl = loadCtl, seq = ++pullSeq;
-  const rows = await db.fetchAll(userId, ctl?.signal);
-  if (!rows || ctl !== loadCtl || seq < appliedSeq) return false; // odjava ili već primijenjen noviji odgovor (#189)
-  appliedSeq = seq;
-  const sig = sigOf(rows);
-  if (sig !== lastSig) { lastSig = sig; store.init(rows, rows.me); return true; }
-  return false;
+export function resetPullState() {
+  lastPullFailed = false;
+  lastPullConfirmed = false;
 }
-async function sync({ quiet = true } = {}) {
-  if (!store.ready || !navigator.onLine) { refreshChip(); return; }
+function markPullSuccess(ctl, seq) {
+  if (ctl !== loadCtl || seq < appliedSeq) return false;
+  appliedSeq = seq;
+  lastPullFailed = false;
+  lastPullConfirmed = true;
+  return true;
+}
+function markPullFailure(ctl, seq) {
+  if (ctl !== loadCtl || seq < appliedSeq) return false;
+  lastPullFailed = true;
+  return true;
+}
+export async function pull(userId, fetchFn = db.fetchAll) {
+  const ctl = loadCtl, seq = ++pullSeq;
+  try {
+    const rows = await fetchFn(userId, ctl?.signal);
+    if (!rows || !markPullSuccess(ctl, seq)) return false; // odjava ili već primijenjen noviji odgovor (#189, F2-7d)
+    const sig = sigOf(rows);
+    if (sig !== lastSig) { lastSig = sig; store.init(rows, rows.me); return true; }
+    return false;
+  } catch (e) {
+    markPullFailure(ctl, seq);
+    throw e;
+  }
+}
+export async function sync({ quiet = true, fetchFn = db.fetchAll, flushFn = flushReport } = {}) {
+  if (!store.ready || (typeof navigator !== "undefined" && !navigator.onLine)) { refreshChip(); return; }
   const m = store.meta;
   const ctl = loadCtl;
-  const sent = await flushReport();
+  const sent = (await flushFn()) + (await flushPendingAccepts().catch(() => 0));
   if (ctl !== loadCtl || !store.ready) { refreshChip(); return; }
+  if (sent > 0) notifyOutboxSynced(sent);
   refreshChip();
   if (formBusy()) return;
-  try { if ((await pull(m.userId)) || sent) render(); } catch (e) { console.warn("Osvježavanje nije uspjelo", e?.message || e); }
+  try { const changed = await pull(m.userId, fetchFn); refreshChip(); if (changed || sent) render(); } catch (e) { refreshChip(); console.warn("Osvježavanje nije uspjelo", e?.message || e); }
 }
-async function boot(ses) {
+export async function boot(ses, { fetchFn = db.fetchAll, skipTimers = false } = {}) {
   noticeSession++;
   laterNotices.clear(); // FLT-021: nova prijava = novi prikaz; nepregledane obavijesti se opet pokažu
   const uid = ses.user.id;
   loadCtl?.abort(); loadCtl = new AbortController(); appliedSeq = ++pullSeq;
+  resetPullState(); // F2-7c: nova sesija ne smije naslijediti staru potvrdu sinkronizacije prije vlastitog pulla
   const cached = store.cached(uid);
   if (cached) { store.init(cached.rows, cached.me); lastSig = sigOf(cached.rows); render(); }
   const ctl = loadCtl;
-  try { await pull(uid); }
+  try { await pull(uid, fetchFn); }
   catch (e) {
-    if (ctl !== loadCtl) return; // odjava usred prve prijave
+    if (ctl !== loadCtl) return; // odjava ili promjena sesije usred prve prijave
     if (e.noMember) { await db.signOut(); store.forget(uid); store.clear(); return renderLogin(e.message); }
-    if (!cached) return renderLogin(navigator.onLine ? "Podaci se ne mogu učitati. Pokušaj ponovno." : "Nema veze s internetom. Prva prijava treba vezu.");
+    if (!cached) return renderLogin((typeof navigator === "undefined" || navigator.onLine) ? "Podaci se ne mogu učitati. Pokušaj ponovno." : "Nema veze s internetom. Prva prijava treba vezu.");
   }
   render();
+  if (skipTimers) return;
   sync();
   refreshLicence(store.tenant.licenceCode).then(() => render()).catch(() => {});
   clearInterval(syncTimer); syncTimer = setInterval(() => sync(), SYNC_MS);
@@ -610,23 +820,24 @@ function startLive() {
 }
 function liveSoon() { clearTimeout(liveTimer); liveTimer = setTimeout(livePull, 300); }
 async function livePull() {
-  if (!store.ready || !navigator.onLine) return;
+  if (!store.ready || (typeof navigator !== "undefined" && !navigator.onLine)) return;
   if (livePending) { liveAgain = true; return; }
   livePending = true;
+  const ctl = loadCtl, seq = ++pullSeq;
   try {
     const before = new Set(store.raw("obavijesti").map((n) => n.id));
-    const m = store.meta; const ctl = loadCtl, seq = ++pullSeq;
+    const m = store.meta;
     const rows = await db.fetchAll(m.userId, ctl?.signal);
-    if (!rows || ctl !== loadCtl || !store.ready || seq < appliedSeq) return; // odjava ili već primijenjen noviji odgovor (#189)
+    if (!rows || ctl !== loadCtl || !store.ready || seq < appliedSeq) return; // odjava ili već primijenjen noviji odgovor (#189, F2-7d)
     const sig = sigOf(rows);
-    if (sig === lastSig) { appliedSeq = seq; return; }
+    if (sig === lastSig) { markPullSuccess(ctl, seq); refreshChip(); return; }
     if (formBusy()) { clearTimeout(liveTimer); liveTimer = setTimeout(livePull, 1500); return; }
-    appliedSeq = seq;
+    if (!markPullSuccess(ctl, seq)) return;
     lastSig = sig; store.init(rows, rows.me);
     const fresh = store.role === "admin" ? store.raw("obavijesti").filter((n) => !before.has(n.id) && !n.read && n.forRole === "admin") : [];
     render();
     if (fresh.length) announce(fresh);
-  } catch (e) { console.warn("Osvježavanje uživo nije uspjelo", e?.message || e); }
+  } catch (e) { markPullFailure(ctl, seq); refreshChip(); console.warn("Osvježavanje uživo nije uspjelo", e?.message || e); }
   finally {
     livePending = false;
     if (liveAgain && liveStop) { liveAgain = false; liveSoon(); }
@@ -664,13 +875,49 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 ctx.sync = (o) => sync(o);
 ctx.flushSoon = (() => { let t = null; return () => { clearTimeout(t); t = setTimeout(async () => {
   if (!store.ready || !store.pending || !navigator.onLine) return;
-  await flushReport();
+  const sent = (await flushReport()) + (await flushPendingAccepts().catch(() => 0));
+  if (sent > 0) notifyOutboxSynced(sent);
   refreshChip();
   if (!formBusy()) render();
 }, 400); }; })();
 
 
-handlers.tema = () => { try { localStorage.setItem(THEME_KEY, themeLight() ? "tamna" : "svijetla"); } catch { /* bez pohrane */ } applyTheme(); render(); };
+handlers.tema = (el) => {
+  const next = themeLight() ? "tamna" : "svijetla";
+  const commit = () => {
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* bez pohrane */ }
+    applyTheme();
+    render();
+  };
+  const desktopHover = typeof window !== "undefined"
+    && window.innerWidth >= 900
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(hover: hover)").matches;
+  if (desktopHover && animationsEnabled() && typeof document !== "undefined" && typeof document.startViewTransition === "function") {
+    const rect = el?.getBoundingClientRect?.();
+    const x = rect ? Math.round(rect.left + rect.width / 2) : window.innerWidth - 48;
+    const y = rect ? Math.round(rect.top + rect.height / 2) : 32;
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = document.startViewTransition(commit);
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${Math.ceil(maxR)}px at ${x}px ${y}px)`] },
+          { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+      return;
+    } catch { /* fallback na trenutnu promjenu */ }
+  }
+  commit();
+};
+handlers["veci-tekst"] = () => { try { localStorage.setItem(TEXT_SIZE_KEY, largeText() ? "0" : "1"); } catch { /* bez pohrane */ } applyTheme(); render(); };
+handlers.animacije = () => { setAnimationsPref(!animationsPrefOn()); render(); };
+handlers.jezik = (el) => { setLang(el.value); render(); };
+handlers["sidebar-toggle"] = () => { try { localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed() ? "0" : "1"); } catch { /* bez pohrane */ } applyTheme(); render(); };
+ctx.themeLight = themeLight;
+ctx.largeText = largeText;
+ctx.animationsPrefOn = animationsPrefOn;
 // Preglednik otključava Web Audio tek nakon radnje korisnika; prvi dodir/klik u Floti otključa zvuk bez potrebe da korisnik zasebno klikne zvučnik.
 function primeOnGesture(e) {
   if (!soundOn() || noticeAudio.ready() || e.target?.closest?.('[data-act="zvuk"]')) return;
@@ -698,6 +945,26 @@ document.addEventListener("change", (e) => { const a = e.target.closest("[data-c
 document.addEventListener("input", (e) => { const a = e.target.closest("[data-input]"); if (a && handlers[a.dataset.input]) handlers[a.dataset.input](a, e); });
 window.addEventListener("hashchange", render);
 
+// #7 P9: nova verzija SW-a preuzme otvorenu karticu (skipWaiting + clients.claim). Da stara stranica ne učitava
+// lazy datoteke iz novog paketa: bez otvorenog obrasca odmah osvježi, inače traka „Nova verzija · Osvježi” (unos se ne gubi).
+// Prvo preuzimanje (stranica prije bez kontrolera) ne osvježava; osvježava se najviše jednom.
+function watchSwUpdate() {
+  const sw = navigator.serviceWorker; let had = !!sw.controller, done = false;
+  sw.addEventListener("controllerchange", () => {
+    if (!had) { had = true; return; }
+    if (done) return; done = true;
+    const busy = !!document.querySelector(".modal-overlay input, .modal-overlay textarea, .modal-overlay select, form input:focus, form textarea:focus");
+    if (!busy) { location.reload(); return; }
+    if (document.getElementById("sw-update-bar")) return;
+    const bar = document.createElement("div");
+    bar.id = "sw-update-bar"; bar.setAttribute("role", "status");
+    bar.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100000;display:flex;gap:12px;align-items:center;background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);font-size:14px;font-weight:600";
+    bar.innerHTML = '<span>Nova verzija</span><button type="button" style="background:#fff;color:#0f172a;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">Osvježi</button>';
+    bar.querySelector("button").addEventListener("click", () => location.reload());
+    document.body.appendChild(bar);
+  });
+}
+
 export async function start() {
   // FLT-002 (iz fix/flt-019): obrasci i radnje koje bacaju LocalSaveError (puna pohrana) ne smiju završiti tiho
   window.addEventListener("error", (e) => { if (e.error?.localSave) { e.preventDefault(); localSaveFailed(e.error); } });
@@ -707,10 +974,285 @@ export async function start() {
   store.onChange(() => { alertCache = null; if (store.ready) { refreshChip(); if (store.pending) ctx.flushSoon(); } });
   initGalleries(ctx);
   for (const m of MODULES) m.init?.(ctx);
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { watchSwUpdate(); navigator.serviceWorker.register("sw.js").catch(() => {}); }
   let ses = null;
   try { ses = await db.session(); } catch (e) { console.warn(e); }
   if (!ses) return render();
   await boot(ses);
 }
 
+/* ---------- Globalna brza pretraga (Ctrl+K / /) i brzi unos ---------- */
+export function buildGlobalSearchGroups(query, c = ctx) {
+  const q = String(query || "").trim();
+  const allow = (mod) => (typeof c.enabled === "function" ? c.enabled(mod) : moduleOn(mod)) && c.canDo(mod, "pregled");
+  const vsAll = c.vehicles();
+  const vids = new Set(vsAll.map((v) => v.id));
+  const bf = store.branchFilter, cf = store.countryFilter;
+  const scopedBranches = c.branches().filter((b) => {
+    if (bf && b.id !== bf) return false;
+    if (cf && normalizeCountryCode(b.country || b.drzava || "HR") !== cf) return false;
+    return true;
+  });
+  const canCosts = !store.isVoditelj && allow("troskovi");
+  const groups = [];
+
+  // 1. Vozila
+  if (allow("vozila")) {
+    const items = vsAll.filter((v) => matchHr(`${v.plate} ${v.make} ${v.model} ${v.type} ${v.vin || ""} ${c.userName(v.driverId)} ${c.branchName(v.branchId)}`, q)).slice(0, q ? 6 : 4);
+    if (items.length) groups.push({
+      key: "vozila", label: "Vozila", badge: items.length,
+      items: items.map((v) => ({
+        id: v.id,
+        href: "#/vozilo/" + v.id,
+        leftHtml: plateHtml(v.plate, v, { sm: true }),
+        title: `${v.make || ""} ${v.model || ""}`.trim() || v.plate,
+        sub: `${v.type || "Vozilo"} · ${c.branchName(v.branchId) || "—"} · ${fmtMeterShort(v)}`,
+      })),
+    });
+  }
+
+  // 2. Vozači (F2-13: koristi c.drivers() s aktivnim filtrom; F2-14: pravi modul vozaci-rokovi)
+  if (allow("vozaci-rokovi")) {
+    const drvs = typeof c.drivers === "function" ? c.drivers() : [];
+    const items = drvs.filter((u) => {
+      const mv = c.vehicleOfDriver(u.id);
+      return matchHr(`${u.name} ${u.phone || ""} ${u.username || ""} ${c.branchName(u.branchId)} ${mv?.plate || ""} ${mv?.make || ""} ${mv?.model || ""}`, q);
+    }).slice(0, q ? 5 : 3);
+    if (items.length) groups.push({
+      key: "vozaci", label: "Vozači", badge: items.length,
+      items: items.map((u) => {
+        const mv = c.vehicleOfDriver(u.id);
+        return {
+          id: u.id,
+          href: "#/rokovi-vozaca/" + u.id,
+          leftHtml: `<span class="icon-tile">${icon("user-round", "icon-sm")}</span>`,
+          title: u.name,
+          sub: `Vozač${c.branchName(u.branchId) ? " · " + c.branchName(u.branchId) : ""}${mv ? " · " + mv.plate : ""}`,
+        };
+      }),
+    });
+  }
+
+  // 3. Poslovnice (F2-13: poštuje aktivni filtar poslovnice/države)
+  if (allow("poslovnice")) {
+    const items = scopedBranches.filter((b) => matchHr(`${b.name} ${b.city || ""} ${b.address || ""} ${b.country || b.drzava || ""} ${b.phone || ""}`, q)).slice(0, q ? 5 : 3);
+    if (items.length) groups.push({
+      key: "poslovnice", label: "Poslovnice", badge: items.length,
+      items: items.map((b) => ({
+        id: b.id,
+        href: "#/poslovnica/" + b.id,
+        leftHtml: `<span class="icon-tile">${icon(b.kind === "skladiste" ? "warehouse" : "building-2", "icon-sm")}</span>`,
+        title: b.name,
+        sub: [b.city, b.address].filter(Boolean).join(" · ") || "Poslovna jedinica",
+      })),
+    });
+  }
+
+  // 4. Zadaci (F2-12: izravno na #/zahtjevi/<id>)
+  if (allow("zahtjevi")) {
+    const drvIds = new Set((typeof c.drivers === "function" ? c.drivers() : []).map((u) => u.id));
+    const items = store.col("zahtjevi").filter((z) => {
+      if (z.vehicleId && !vids.has(z.vehicleId)) return false;
+      if (!z.vehicleId && (bf || cf) && z.driverId && !drvIds.has(z.driverId)) return false;
+      return matchHr(`${z.text || ""} ${z.stanje || ""} ${c.userName(z.driverId)} ${z.vehicleId ? c.vehicleLabel(z.vehicleId) : ""}`, q);
+    }).slice(0, q ? 5 : 2);
+    if (items.length) groups.push({
+      key: "zadaci", label: "Zadaci", badge: items.length,
+      items: items.map((z) => ({
+        id: z.id,
+        href: "#/zahtjevi/" + z.id,
+        leftHtml: `<span class="icon-tile">${icon("clipboard-list", "icon-sm")}</span>`,
+        title: (z.text || "Zadatak vozaču").slice(0, 64),
+        sub: `${c.userName(z.driverId)}${z.at ? " · " + fmtDate(String(z.at).slice(0, 10)) : ""}`,
+      })),
+    });
+  }
+
+  // 5. Gorivo / Troškovi (F2-11: cardNo/dobavljač/receiptNo/txNo/invoiceNo; F2-14: canCosts + moduleOn)
+  if (canCosts) {
+    const items = store.col("troskovi").filter((t) => vids.has(t.vehicleId) && matchHr(
+      costSearchText(t, { vehicleLabel: c.vehicleLabel(t.vehicleId), driverName: c.userName(t.driverId) }),
+      q
+    )).slice(0, q ? 5 : 2);
+    if (items.length) groups.push({
+      key: "gorivo", label: "Gorivo i troškovi", badge: items.length,
+      items: items.map((t) => ({
+        id: t.id,
+        href: "#/troskovi/" + t.id,
+        leftHtml: `<span class="icon-tile">${icon("fuel", "icon-sm")}</span>`,
+        title: `${c.vehicleLabel(t.vehicleId)} · ${fmtMoney(+t.amount || 0, t.currency || "EUR")}`,
+        sub: [fmtDate(t.date), t.station || t.vendor || t.supplier || t.note || t.cat, t.cardNo || t.receiptNo || ""].filter(Boolean).join(" · "),
+      })),
+    });
+  }
+
+  // 6. Kazne, cestarine i ENC (F2-11)
+  if (allow("kazne")) {
+    const items = store.col("kazne").filter((k) => vids.has(k.vehicleId) && matchHr(
+      `${k.place || ""} ${k.reason || ""} ${k.note || ""} ${k.type || ""} ${k.status || ""} ${k.ref || ""} ${k.date || ""} ${k.due || ""} ${c.vehicleLabel(k.vehicleId)} ${c.userName(k.driverId)}`,
+      q
+    )).slice(0, q ? 5 : 2);
+    if (items.length) groups.push({
+      key: "kazne", label: "Kazne i cestarine", badge: items.length,
+      items: items.map((k) => ({
+        id: k.id,
+        href: "#/kazne/" + k.id,
+        leftHtml: `<span class="icon-tile">${icon("ticket", "icon-sm")}</span>`,
+        title: `${k.place || k.type || "Kazna"} · ${c.vehicleLabel(k.vehicleId)}`,
+        sub: [fmtDate(k.date), c.userName(k.driverId), canCosts && k.amount ? fmtMoney(+k.amount, k.currency || "EUR") : ""].filter(Boolean).join(" · "),
+      })),
+    });
+  }
+
+  // 7. Putni nalozi
+  if (allow("nalozi")) {
+    const items = store.col("nalozi").filter((n) => vids.has(n.vehicleId) && matchHr(`${n.no || ""} ${n.route || ""} ${n.from || ""} ${n.to || ""} ${n.purpose || ""} ${n.note || ""} ${c.vehicleLabel(n.vehicleId)} ${c.userName(n.driverId)}`, q)).slice(0, q ? 5 : 2);
+    if (items.length) groups.push({
+      key: "nalozi", label: "Putni nalozi", badge: items.length,
+      items: items.map((n) => ({
+        id: n.id,
+        href: "#/nalozi/" + n.id,
+        leftHtml: `<span class="icon-tile">${icon("route", "icon-sm")}</span>`,
+        title: `${n.no || "Nalog"} · ${n.route || [n.from, n.to].filter(Boolean).join(" → ")}`,
+        sub: `${c.vehicleLabel(n.vehicleId)} · ${c.userName(n.driverId)}${n.purpose ? " · " + n.purpose : ""}`,
+      })),
+    });
+  }
+
+  // 8. Kvarovi i servisi
+  const ksItems = [];
+  if (allow("kvarovi")) {
+    for (const k of store.col("kvarovi")) {
+      if (!vids.has(k.vehicleId)) continue;
+      if (!matchHr(`${k.category || ""} ${k.text || ""} ${k.status || ""} ${c.vehicleLabel(k.vehicleId)} ${c.userName(k.driverId)}`, q)) continue;
+      ksItems.push({
+        id: k.id,
+        href: "#/zadaci/" + k.id,
+        leftHtml: `<span class="icon-tile">${icon("triangle-alert", "icon-sm")}</span>`,
+        title: `${k.category || "Kvar"} · ${c.vehicleLabel(k.vehicleId)}`,
+        sub: `${String(k.text || "").slice(0, 60)} · ${fmtDate(k.date)}`,
+      });
+      if (ksItems.length >= (q ? 4 : 2)) break;
+    }
+  }
+  if (allow("servisi")) {
+    for (const sv of store.col("servisi")) {
+      if (!vids.has(sv.vehicleId)) continue;
+      if (!matchHr(`${sv.kind || ""} ${sv.vendor || ""} ${sv.note || ""} ${c.vehicleLabel(sv.vehicleId)}`, q)) continue;
+      ksItems.push({
+        id: sv.id,
+        href: "#/servisi/" + sv.id,
+        leftHtml: `<span class="icon-tile">${icon("wrench", "icon-sm")}</span>`,
+        title: `${sv.kind || "Servis"} · ${c.vehicleLabel(sv.vehicleId)}`,
+        sub: [fmtDate(sv.date), sv.vendor, canCosts && sv.cost ? fmtMoney(+sv.cost, sv.currency || "EUR") : ""].filter(Boolean).join(" · "),
+      });
+      if (ksItems.length >= (q ? 6 : 3)) break;
+    }
+  }
+  if (ksItems.length) groups.push({ key: "kvarovi-servisi", label: "Kvarovi i servisi", badge: ksItems.length, items: ksItems });
+
+  // 9. Rokovi
+  if (allow("rokovi")) {
+    const items = store.col("rokovi").filter((r) => vids.has(r.vehicleId) && matchHr(`${r.type || ""} ${r.date || ""} ${c.vehicleLabel(r.vehicleId)}`, q)).slice(0, q ? 5 : 2);
+    if (items.length) groups.push({
+      key: "rokovi", label: "Rokovi", badge: items.length,
+      items: items.map((r) => ({
+        id: r.id,
+        href: "#/vozilo/" + r.vehicleId,
+        leftHtml: `<span class="icon-tile">${icon("calendar-clock", "icon-sm")}</span>`,
+        title: `${r.type || "Rok"} · ${c.vehicleLabel(r.vehicleId)}`,
+        sub: `Rok: ${fmtDate(r.date)}`,
+      })),
+    });
+  }
+
+  return groups;
+}
+
+export function renderGlobalSearchHtml(query, c = ctx) {
+  const groups = buildGlobalSearchGroups(query, c);
+  if (!groups.length) return '<div class="empty">Nema rezultata za upit.</div>';
+  return groups.map((g) => `<div class="cmdk-group" data-group="${esc(g.key)}"><div class="cmdk-group-h"><span>${esc(g.label)}</span><span class="badge neutral">${g.badge}</span></div>${g.items.map((it) => `<a class="cmdk-item" href="${esc(it.href)}" data-close><span class="cmdk-item-l">${it.leftHtml}<span><div class="cmdk-item-t">${esc(it.title)}</div><div class="cmdk-item-s">${esc(it.sub)}</div></span></span>${icon("chevron-right")}</a>`).join("")}</div>`).join("");
+}
+
+function openCommandPalette() {
+  if (!store.ready || store.role !== "admin") return;
+  const m = modal({
+    title: "Brza pretraga",
+    cls: "cmdk-modal",
+    body: `<div class="f2-search-box f2-cmdk-search">${icon("search", "icon-sm f2-search-ic")}<input class="input f2-search-inp" id="cmdk-q" type="search" placeholder="Tablica, VIN, vozač, poslovnica, zadatak, gorivo, nalog, kvar, rok…" autocomplete="off" aria-label="Globalna pretraga"><button type="button" class="f2-search-clr" id="cmdk-clr" aria-label="Očisti pretragu" style="display:none">×</button></div><div class="cmdk-list" id="cmdk-res">${renderGlobalSearchHtml("")}</div><div class="cmdk-foot"><span>Ctrl+K ili / za pretragu</span><span>Esc zatvori</span></div>`,
+  });
+  const inp = m.el.querySelector("#cmdk-q");
+  const clr = m.el.querySelector("#cmdk-clr");
+  const res = m.el.querySelector("#cmdk-res");
+  const update = () => {
+    const val = inp?.value || "";
+    if (clr) clr.style.display = val ? "" : "none";
+    if (res) res.innerHTML = renderGlobalSearchHtml(val);
+  };
+  inp?.focus();
+  inp?.addEventListener("input", update);
+  clr?.addEventListener("click", () => { if (inp) { inp.value = ""; inp.focus(); update(); } });
+  const onEsc = (e) => {
+    if (!document.body.contains(m.el)) { document.removeEventListener("keydown", onEsc); return; }
+    if (e.key === "Escape") { e.preventDefault(); document.removeEventListener("keydown", onEsc); m.close(); }
+  };
+  document.addEventListener("keydown", onEsc);
+}
+handlers.cmdk = () => openCommandPalette();
+handlers["quick-add"] = () => {
+  const allActions = [
+    { mod: "zahtjevi", label: "Novi zadatak", sub: "vozaču, s rokom", icon: "clipboard-list", tone: "amber", run: () => ctx.nav("zahtjevi") },
+    { mod: "rezervacije", label: "Rezervacija", sub: "vozilo za datum", icon: "calendar-days", tone: "blue", run: () => handlers["rz-new"] ? handlers["rz-new"]() : ctx.nav("rezervacije") },
+    { mod: "troskovi", label: "Trošak", sub: "račun, slika ili ručno", icon: "euro", tone: "green", run: () => handlers["t-new"] ? handlers["t-new"]() : ctx.nav("troskovi") },
+    { mod: "troskovi", label: "Točenje", sub: "litre, km i iznos", icon: "fuel", tone: "amber", run: () => handlers["t-fuel-new"] ? handlers["t-fuel-new"]() : ctx.nav("troskovi") },
+    { mod: "kvarovi", label: "Kvar ili šteta", sub: "s fotografijom", icon: "triangle-alert", tone: "red", run: () => ctx.nav("zadaci") },
+    { mod: "kilometraza", label: "Kilometraža", sub: "novo stanje km", icon: "gauge", tone: "purple", run: () => handlers["km-admin-new"] ? handlers["km-admin-new"]() : ctx.nav("km") },
+    { mod: "primopredaja", label: "Primopredaja", sub: "vozilo drugom vozaču", icon: "repeat", tone: "slate", run: () => ctx.nav("primopredaja") },
+    { mod: "nalozi", label: "Putni nalog", sub: "nova vožnja ili relacija", icon: "route", tone: "blue", run: () => ctx.nav("nalozi") },
+    { mod: "vozila", label: "Novo vozilo / viljuškar", sub: "u vozni park", icon: "truck", tone: "slate", run: () => handlers["v-new"] ? handlers["v-new"]() : ctx.nav("vozila") },
+  ];
+  const actions = allActions.filter((a) => canDo(a.mod, "unos") || canDo(a.mod, "pregled"));
+  if (!actions.length) return toast("Nemaš ovlasti za brzi unos.");
+  let activeIdx = 0;
+  const m = modal({
+    title: "Brzo dodaj",
+    cls: "plus-modal",
+    body: '<div class="plus-grid">' + actions.map((a, i) =>
+      '<button type="button" class="plus-item' + (i === 0 ? " active" : "") + '" data-qa="' + i + '">'
+      + '<span class="plus-ic tone-' + a.tone + '">' + icon(a.icon, "icon-sm") + '</span>'
+      + '<span class="plus-tx"><b>' + esc(a.label) + '</b><small>' + esc(a.sub) + '</small></span>'
+      + '</button>'
+    ).join("") + '</div><div class="plus-foot"><span>↑↓←→ odabir · Enter otvori</span> <span>Esc zatvori</span></div>',
+  });
+  const btns = [...m.el.querySelectorAll("[data-qa]")];
+  const setActive = (idx) => {
+    activeIdx = (idx + btns.length) % btns.length;
+    btns.forEach((b, i) => b.classList.toggle("active", i === activeIdx));
+    btns[activeIdx]?.focus();
+  };
+  const runIdx = (idx) => { const fn = actions[idx]?.run; m.close(); fn?.(); };
+  btns.forEach((btn, i) => {
+    btn.addEventListener("mouseenter", () => setActive(i));
+    btn.addEventListener("click", () => runIdx(i));
+  });
+  const onKey = (e) => {
+    if (!document.body.contains(m.el)) { document.removeEventListener("keydown", onKey); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive(activeIdx + 2); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(activeIdx - 2); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); setActive(activeIdx + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); setActive(activeIdx - 1); }
+    else if (e.key === "Enter") { e.preventDefault(); document.removeEventListener("keydown", onKey); runIdx(activeIdx); }
+    else if (e.key === "Escape") { document.removeEventListener("keydown", onKey); }
+  };
+  document.addEventListener("keydown", onKey);
+  setTimeout(() => btns[0]?.focus(), 30);
+};
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCommandPalette(); return; }
+  if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const t = e.target;
+    const typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+    if (!typing && !document.querySelector(".modal-overlay.show")) { e.preventDefault(); openCommandPalette(); }
+  }
+});

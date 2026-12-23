@@ -1,5 +1,5 @@
 /* Dokumenti: prometna dozvola, police, računi, ugovori. U demou se sprema samo naziv datoteke. */
-import { esc, icon, fmtDate, todayISO, iso, addDays, fromISO } from "../util.js";
+import { esc, icon, fmtDate, todayISO, iso, addDays, fromISO, matchHr, searchFieldHtml } from "../util.js";
 import { store } from "../store.js";
 import { formModal, toast, popup } from "../ui.js";
 
@@ -35,6 +35,8 @@ export default {
     }));
     ctx.on("doc-open", (el) => popup({ icon: "file-text", title: store.find("dokumenti", el.dataset.id).name, text: "U punoj verziji dokument se otvara iz sigurne pohrane tvrtke. U demou datoteke nisu spremljene." }));
     ctx.on("doc-filter", (el) => { f = el.dataset.v; ctx.rerender(); });
+    ctx.on("doc-search", (el) => { docQ = el.value; ctx.rerender(); });
+    ctx.on("doc-search-clr", () => { docQ = ""; ctx.rerender(); });
     ctx.on("doc-del", (el) => { store.remove("dokumenti", el.dataset.id); ctx.rerender(); });
   },
 };
@@ -42,10 +44,10 @@ export default {
 const row = (d) => `<div class="list-item"><span class="icon-tile">${icon("file-text", "icon-md")}</span><div class="grow"><div class="t" style="overflow-wrap:anywhere">${esc(d.name)}</div><div class="s">${esc(d.kind)} · ${fmtDate(d.date)} · ${Math.max(1, Math.round(d.size / 1024))} kB</div></div>
   <button class="icon-button" data-act="doc-open" data-id="${d.id}" aria-label="Otvori">${icon("chevron-right")}</button><button class="icon-button" data-act="doc-del" data-id="${d.id}" aria-label="Obriši">${icon("trash-2")}</button></div>`;
 
-let f = "sve";
+let f = "sve", docQ = "";
 function render(ctx) {
-  const ds = store.col("dokumenti").filter((d) => f === "sve" || d.kind === f).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const ds = store.col("dokumenti").filter((d) => (f === "sve" || d.kind === f) && matchHr(`${d.name || ""} ${d.kind || ""} ${d.date || ""} ${ctx.vehicleLabel(d.vehicleId)}`, docQ)).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return `<div class="page-head"><div><h1 class="page-title">Dokumenti</h1><p class="page-description">${store.col("dokumenti").length} dokumenata uz vozila</p></div><button class="btn btn-primary" data-act="doc-new">${icon("plus")} Novi dokument</button></div>
-  <div class="toolbar"><div class="chips">${["sve", ...KINDS].map((k) => `<button class="chip ${f === k ? "on" : ""}" data-act="doc-filter" data-v="${k}">${k === "sve" ? "Svi" : k}</button>`).join("")}</div></div>
+  <div class="toolbar f2-toolbar-search">${searchFieldHtml({ input: "doc-search", clear: "doc-search-clr", value: docQ, placeholder: "Pretraži naziv dokumenta, vrstu ili tablicu…", aria: "Pretraga dokumenata" })}<div class="chips">${["sve", ...KINDS].map((k) => `<button class="chip ${f === k ? "on" : ""}" data-act="doc-filter" data-v="${k}">${k === "sve" ? "Svi" : k}</button>`).join("")}</div></div>
   <div class="card"><div class="list">${ds.slice(0, 50).map((d) => `<div class="list-item"><span class="icon-tile">${icon("file-text", "icon-md")}</span><div class="grow"><div class="t" style="overflow-wrap:anywhere">${esc(d.name)}</div><div class="s"><a class="plate" href="#/vozilo/${d.vehicleId}">${esc(ctx.vehicleLabel(d.vehicleId))}</a> · ${esc(d.kind)} · ${fmtDate(d.date)}</div></div><button class="icon-button" data-act="doc-open" data-id="${d.id}" aria-label="Otvori">${icon("chevron-right")}</button><button class="icon-button" data-act="doc-del" data-id="${d.id}" aria-label="Obriši">${icon("trash-2")}</button></div>`).join("")}</div></div>`;
 }

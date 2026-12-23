@@ -52,5 +52,5 @@ export function createNoticeTracker() {
 }
 
 export function isFaultNotice(data) {
-  return data?.forRole === "admin" && data.href === "kvarovi" && /^Novi kvar/.test(data.title || "");
+  return data?.forRole === "admin" && (data.href === "kvarovi" || data.href === "zadaci") && /^Novi kvar/.test(data.title || "");
 }

@@ -1,6 +1,7 @@
 /* Gume: ljetni/zimski komplet po vozilu, dubina profila, skladište i rok sezonske zamjene. */
 import { esc, icon, fmtDate, fmtNum, daysUntil, relDays, iso, fromISO, todayISO } from "../util.js";
 import { store } from "../store.js";
+import { normalizeTireStatus, tireStatusLabel, prepareTireWrite } from "../normalizacija.js";
 import { formModal, confirmBox, toast } from "../ui.js";
 
 const SEASON = { ljetne: "Ljetne", zimske: "Zimske" };
@@ -20,8 +21,9 @@ export function swapDeadline(mountedSeason, todayStr = todayISO()) {
   return iso(target);
 }
 export const currentSeason = (todayStr = todayISO()) => { const t = fromISO(todayStr), y = t.getFullYear(); return t >= new Date(y, 10, 15) || t <= new Date(y, 3, 15) ? "zimske" : "ljetne"; };
-const mounted = (vid) => store.col("gume").find((g) => g.vehicleId === vid && g.mounted);
-const stored = (vid) => store.col("gume").find((g) => g.vehicleId === vid && !g.mounted);
+const isMountedTire = (g) => normalizeTireStatus(g?.status || g?.location, g?.mounted) === "mounted";
+const mounted = (vid) => store.col("gume").find((g) => g.vehicleId === vid && isMountedTire(g));
+const stored = (vid) => store.col("gume").find((g) => g.vehicleId === vid && !isMountedTire(g));
 const depthTone = (d) => (d < 1.6 ? "expired" : d < 3 ? "expiring" : "active");
 
 export default {
@@ -77,7 +79,7 @@ export default {
     ctx.on("g-swap", (el) => {
       const v = ctx.vehicle(el.dataset.v), m = mounted(v.id), s = stored(v.id); if (!m || !s) return;
       confirmBox({ title: `Zamijeniti komplet na ${v.plate}?`, text: `Na vozilo se montiraju ${SEASON[s.season].toLowerCase()} gume (${s.brand} ${s.size}). Skinuti komplet ide u skladište.`, okLabel: "Zamijeni", onOk: () => {
-        const loc = s.location; store.update("gume", s.id, { mounted: true, location: "Na vozilu" }); store.update("gume", m.id, { mounted: false, location: loc });
+        const loc = s.location; store.update("gume", s.id, prepareTireWrite({ status: "mounted", mounted: true, location: tireStatusLabel("mounted") })); store.update("gume", m.id, prepareTireWrite({ status: "stored", mounted: false, location: loc }));
         ctx.rerender(); toast("Komplet zamijenjen");
       } });
     });

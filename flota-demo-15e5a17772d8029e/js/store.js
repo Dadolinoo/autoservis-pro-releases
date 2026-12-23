@@ -4,6 +4,7 @@ import { uid } from "./util.js";
 import { isTaskRow } from "./task-notices.js";
 import { isFaultNotice } from "./notice-audio.js";
 import { outbox, LEGACY_BASE, viewMayAdvance } from "./db.js";
+import { normalizeCountryCode } from "./valute.js";
 
 export const STATE_V = 3;
 let taskRows = [], faultNotices = [];
@@ -15,6 +16,7 @@ let preview = null;          // PER-142: Uprava gleda aplikaciju „kao” vodit
 const listeners = new Set();
 const CACHE = (u) => "dh-logix-flota.cache." + u;
 const BF_KEY = "dh-logix-flota.poslovnica";
+const CF_KEY = "dh-logix-flota.drzava";
 
 const TABLE = { vozila: "flota_vehicles", poslovnice: "flota_branches" };
 const tableOf = (name) => TABLE[name] || "flota_records";
@@ -25,12 +27,12 @@ const ROLE = { admin: "admin", odjel: "admin", voditelj: "admin", vozac: "driver
 const strip = (o, keys) => { const d = { ...o }; for (const k of keys) delete d[k]; delete d._ver; delete d._base; return d; };
 export const fromRow = {
   vozila: (r) => ({ ...r.data, _ver: r.version, id: r.id, driverId: r.driver_id || null, km: r.km, branchId: r.branch_id || null }),
-  poslovnice: (r) => ({ id: r.id, name: r.name, kind: r.kind, city: r.city, address: r.address, postal: r.postal || "", phone: r.phone || "", hours: r.hours || "", sort: r.sort }),
+  poslovnice: (r) => ({ id: r.id, name: r.name, kind: r.kind, city: r.city, address: r.address, postal: r.postal || "", phone: r.phone || "", hours: r.hours || "", country: normalizeCountryCode(r.country || r.drzava || "HR"), sort: r.sort }),
   rec: (r) => ({ ...r.data, _ver: r.version, id: r.id, ...(r.driver_id && !r.data?.driverId && !r.data?.userId && !r.data?.by ? { driverId: r.driver_id } : {}) }), // PER-142: vozač vidi svoje vraćene unose i kad je vozač zapisan samo u stupcu
 };
 export function toRow(name, rec, companyId) {
   if (name === "vozila") return { company_id: companyId, id: rec.id, driver_id: rec.driverId || null, km: Math.max(0, Math.round(+rec.km || 0)), branch_id: rec.branchId || null, data: strip(rec, ["id", "driverId", "km", "branchId"]) };
-  if (name === "poslovnice") return { company_id: companyId, id: rec.id, name: String(rec.name || "").slice(0, 80), kind: rec.kind === "skladiste" ? "skladiste" : "poslovnica", city: String(rec.city || "").slice(0, 60), address: String(rec.address || "").slice(0, 120), postal: String(rec.postal || "").slice(0, 10), phone: String(rec.phone || "").slice(0, 40), hours: String(rec.hours || "").slice(0, 120), sort: +rec.sort || 0 };
+  if (name === "poslovnice") return { company_id: companyId, id: rec.id, name: String(rec.name || "").slice(0, 80), kind: rec.kind === "skladiste" ? "skladiste" : "poslovnica", city: String(rec.city || "").slice(0, 60), address: String(rec.address || "").slice(0, 120), postal: String(rec.postal || "").slice(0, 10), phone: String(rec.phone || "").slice(0, 40), hours: String(rec.hours || "").slice(0, 120), country: normalizeCountryCode(rec.country || rec.drzava || "HR"), sort: +rec.sort || 0 };
   return { company_id: companyId, id: rec.id, collection: name, vehicle_id: rec.vehicleId || null, driver_id: rec.driverId || rec.userId || rec.by || null, data: strip(rec, ["id"]) };
 }
 
@@ -142,17 +144,42 @@ export const store = {
   /* ---------- filtar po poslovnici (samo administrator) ---------- */
   get branchFilter() { if (this.role !== "admin") return ""; try { const b = localStorage.getItem(BF_KEY) || ""; return this.raw("poslovnice").some((x) => x.id === b) ? b : ""; } catch { return ""; } },
   setBranchFilter(id) { try { if (id) localStorage.setItem(BF_KEY, id); else localStorage.removeItem(BF_KEY); } catch { /* nije bitno */ } this.save(); },
+  countries() {
+    const cs = new Set();
+    for (const b of this.raw("poslovnice")) { cs.add(normalizeCountryCode(b.country || b.drzava || "HR")); }
+    return [...cs].sort();
+  },
+  get countryFilter() {
+    if (this.role !== "admin") return "";
+    const cs = this.countries();
+    if (cs.length <= 1) return "";
+    try { const c = (localStorage.getItem(CF_KEY) || "").toUpperCase(); return cs.includes(c) ? c : ""; } catch { return ""; }
+  },
+  setCountryFilter(code) {
+    const c = String(code || "").trim().toUpperCase();
+    try { if (c) localStorage.setItem(CF_KEY, c); else localStorage.removeItem(CF_KEY); } catch { /* nije bitno */ }
+    if (c && this.branchFilter) {
+      const b = this.raw("poslovnice").find((x) => x.id === this.branchFilter);
+      if (b && normalizeCountryCode(b.country || b.drzava || "HR") !== c) {
+        try { localStorage.removeItem(BF_KEY); } catch { /* nije bitno */ }
+      }
+    }
+    this.save();
+  },
 
   raw(name) { const d = this.tenant.data; return (d[name] ||= []); },
   /** Zbirka modula (uz aktivni filtar poslovnice za administratora). */
   col(name) {
-    const list = this.raw(name); const bf = this.branchFilter;
-    if (!bf || name === "poslovnice" || name === "obavijesti") return list;
+    const list = this.raw(name); const bf = this.branchFilter; const cf = this.countryFilter;
+    if ((!bf && !cf) || name === "poslovnice" || name === "obavijesti") return list;
+    const allowedBranches = bf
+      ? new Set([bf])
+      : new Set(this.raw("poslovnice").filter((b) => normalizeCountryCode(b.country || b.drzava || "HR") === cf).map((b) => b.id));
     const vs = this.raw("vozila");
-    if (name === "vozila") return list.filter((v) => v.branchId === bf);
-    const ok = new Set(vs.filter((v) => v.branchId === bf).map((v) => v.id));
+    if (name === "vozila") return list.filter((v) => allowedBranches.has(v.branchId));
+    const ok = new Set(vs.filter((v) => allowedBranches.has(v.branchId)).map((v) => v.id));
     const ub = new Map(this.tenant.users.map((u) => [u.id, u.branchId]));
-    return list.filter((r) => r.vehicleId ? ok.has(r.vehicleId) : (r.userId || r.driverId) ? ub.get(r.userId || r.driverId) === bf : true);
+    return list.filter((r) => r.vehicleId ? ok.has(r.vehicleId) : (r.userId || r.driverId) ? allowedBranches.has(ub.get(r.userId || r.driverId)) : true);
   },
   /* FLT-002 (iz fix/flt-019): izmjena se prvo trajno sprema u red čekanja; ako to ne uspije (puna pohrana), outbox.push baca LocalSaveError
      i prikaz ostaje nepromijenjen – obrazac se ne zatvara i unos se može ponoviti. */

@@ -88,7 +88,12 @@ export async function setRights(userId, rights) {
 /** PER-142: potvrda ili vraćanje unosa vozača (RPC flota_review_record; baza provjerava pravo odobravanja i poslovnicu). */
 export async function reviewRecord(id, decision, reason) {
   const { data, error } = await client().rpc("flota_review_record", { p_id: id, p_decision: decision, p_reason: reason || null });
-  if (error) throw new Error(error.message || "Spremanje nije uspjelo.");
+  if (error) {
+    const err = new Error(error.message || "Spremanje nije uspjelo.");
+    if (error.code) err.code = error.code;
+    if (error.status) err.status = error.status;
+    throw err;
+  }
   return data;
 }
 
@@ -477,5 +482,6 @@ async function rpc(name, args) {
 export const sendMessage = (to, text, thread) => rpc("flota_send_message", { p_to: to, p_text: text, p_thread: thread || null });
 export const readMessage = (id) => rpc("flota_read_message", { p_id: id });
 export const createRequest = (driver, vehicle, text, items, due) => rpc("flota_create_request", { p_driver: driver, p_vehicle: vehicle, p_text: text, p_items: items || [], p_due: due || null });
+export const acceptRequest = (id) => rpc("flota_accept_request", { p_id: id });
 export const answerRequest = (id, photos, items, note) => rpc("flota_answer_request", { p_id: id, p_photos: photos, p_items: items, p_note: note || null });
 export const reviewRequest = (id, decision, reason) => rpc("flota_review_request", { p_id: id, p_decision: decision, p_reason: reason || null });

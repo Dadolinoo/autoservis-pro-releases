@@ -78,3 +78,86 @@ export function downloadCSV(name, rows) {
 export function dataUrlBlob(u) { const [h, b] = u.split(","); const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: (h.match(/data:([^;]+)/) || [])[1] || "image/jpeg" }); }
 /** Slika iz zapisa: dataURL izravno, fotografija iz oblaka (putanja u bucketu) preko potpisanog linka (data-receipt). */
 export const photoImg = (src, cls = "thumb") => !src ? "" : /^(data:|https?:)/.test(String(src)) ? `<img class="${cls}" src="${src}" alt="">` : `<img class="${cls}" data-receipt="${esc(src)}" alt="Račun" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`;
+
+/* ---------- Redizajn: HR tablice, viljuškari/strojevi i najam/leasing ---------- */
+const HR_PLATE_RE = /^[A-ZČĆĐŠŽ]{2}\s*\d{3,4}[\s-]?[A-Z]{1,2}$/i;
+
+export function isMachineType(type) {
+  return /vilju[sš]kar|stroj|bager|dizalica|utovariva/i.test(String(type || ""));
+}
+
+export function isHrPlate(plate, vehicle) {
+  if (vehicle && isMachineType(vehicle.type) && !HR_PLATE_RE.test(String(plate || "").trim())) return false;
+  const s = String(plate || "").trim();
+  return HR_PLATE_RE.test(s) || /^[A-Z0-9]{2,3}-[A-Z0-9]-[A-Z0-9]{3}$/i.test(s) || /^[A-Z]{2}[\s-][A-Z]{2}[\s-]?\d{3}$/i.test(s);
+}
+
+/** Prava HR tablica s plavom EU/HR trakom za registrirana vozila, ili čista inventarna oznaka za viljuškare/strojeve. */
+export function plateHtml(plate, vehicle, opts = {}) {
+  const txt = String(plate || "—").trim();
+  const sz = opts.lg ? " hr-plate-lg" : opts.sm ? " hr-plate-sm" : "";
+  if (isHrPlate(txt, vehicle)) {
+    const cc = esc(opts.country || "HR");
+    return `<span class="hr-plate${sz}"><span class="hr-plate-eu">${cc}</span><span class="hr-plate-num">${esc(txt)}</span></span>`;
+  }
+  return `<span class="asset-tag${sz}"><span class="asset-tag-dot"></span>${esc(txt)}</span>`;
+}
+
+export function fmtMeter(v) {
+  if (!v) return "—";
+  const unit = v.meterUnit || (isMachineType(v.type) ? "h" : "km");
+  return unit === "h" ? fmtNum(v.km || 0) + " radnih sati" : fmtKm(v.km || 0);
+}
+
+export function fmtMeterShort(v) {
+  if (!v) return "—";
+  const unit = v.meterUnit || (isMachineType(v.type) ? "h" : "km");
+  return unit === "h" ? fmtNum(v.km || 0) + " h" : fmtKm(v.km || 0);
+}
+
+export function ownershipLabel(v) {
+  const o = v?.ownership || "vlastito";
+  if (o === "najam") return "Najam";
+  if (o === "leasing") return "Leasing";
+  return "Vlastito";
+}
+
+export function fmtDateLongHr(isoStr) {
+  if (!isoStr) return "";
+  const d = fromISO(isoStr.slice(0, 10));
+  const days = ["Nedjelja", "Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota"];
+  const months = ["siječnja", "veljače", "ožujka", "travnja", "svibnja", "lipnja", "srpnja", "kolovoza", "rujna", "listopada", "studenoga", "prosinca"];
+  return `${days[d.getDay()]}, ${d.getDate()}. ${months[d.getMonth()]} ${d.getFullYear()}.`;
+}
+
+/** Normalizira hrvatske dijakritike (č/ć/š/ž/đ -> c/c/s/z/d) i mala slova za lokalnu i globalnu pretragu. */
+export function foldHr(s) {
+  return String(s ?? "")
+    .toLowerCase()
+    .replace(/[čć]/g, "c")
+    .replace(/š/g, "s")
+    .replace(/ž/g, "z")
+    .replace(/đ/g, "d")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+/** Provjerava sadrži li tekst sve riječi upita (bez obzira na velika/mala slova i č/ć/š/ž/đ). */
+export function matchHr(haystack, query) {
+  const q = foldHr(query).trim();
+  if (!q) return true;
+  const h = foldHr(haystack);
+  return q.split(/\s+/).every((tok) => h.includes(tok));
+}
+
+/** Jedinstveno polje brze lokalne pretrage s gumbom za brisanje (×). */
+export function searchFieldHtml({ input, clear, value = "", placeholder = "Pretraži…", aria = "Pretraga" }) {
+  const v = String(value || "");
+  return `<div class="f2-search-box">${icon("search", "icon-sm f2-search-ic")}<input class="input f2-search-inp" type="search" placeholder="${esc(placeholder)}" value="${esc(v)}" data-input="${esc(input)}" aria-label="${esc(aria)}">${v ? `<button type="button" class="f2-search-clr" data-act="${esc(clear)}" aria-label="Očisti pretragu" title="Očisti">×</button>` : ""}</div>`;
+}
+
+/** Zajednički tekst za lokalnu i globalnu pretragu goriva/troškova (F2-11b). */
+export function costSearchText(t, { vehicleLabel = "", catLabel = "", driverName = "" } = {}) {
+  if (!t) return "";
+  return `${vehicleLabel} ${catLabel || t.cat || ""} ${t.station || ""} ${t.vendor || ""} ${t.supplier || ""} ${t.provider || ""} ${t.merchant || ""} ${t.cardNo || ""} ${t.receiptNo || ""} ${t.txNo || ""} ${t.invoiceNo || ""} ${t.importSource || ""} ${t.note || ""} ${t.fuelType || ""} ${t.date || ""} ${driverName}`;
+}
