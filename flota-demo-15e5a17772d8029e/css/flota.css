@@ -437,6 +437,7 @@ html[data-theme="svijetla"] input,html[data-theme="svijetla"] select,html[data-t
 .pn-table th:last-child,.pn-table td:last-child{padding-right:14px}
 .pn-table .pn-col-no{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pn-table .pn-no-print{display:none}
+.pn-table .pn-no-screen:focus-visible{outline:2px solid var(--accent,#3b82f6);outline-offset:2px;border-radius:4px}
 .pn-table .pn-col-veh{white-space:nowrap}
 .pn-table .pn-col-drv{max-width:128px}
 .pn-table .pn-trunc{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -477,6 +478,9 @@ html[data-theme="svijetla"] input,html[data-theme="svijetla"] select,html[data-t
   .pn-table.cards-m{table-layout:auto}
   .pn-table.cards-m th,.pn-table.cards-m td{width:100%;max-width:none;padding:3px 0}
   .pn-table.cards-m td:first-child,.pn-table.cards-m td:last-child{padding-left:0;padding-right:0}
+  .pn-table.cards-m .pn-col-no{white-space:normal}
+  .pn-table.cards-m .pn-no-screen{display:none}
+  .pn-table.cards-m .pn-no-full{display:inline;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
   .pn-table.cards-m .pn-trunc,.pn-table.cards-m .pn-purpose,.pn-table.cards-m .pn-route{display:inline;white-space:normal;overflow:visible;text-overflow:clip}
   .pn-table.cards-m .pn-stack{display:inline-flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:baseline}
   .pn-table.cards-m .pn-km-stack{align-items:baseline}
