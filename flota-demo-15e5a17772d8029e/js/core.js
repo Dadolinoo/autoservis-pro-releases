@@ -11,6 +11,7 @@ import { MODULES } from "./modules/index.js";
 import { taskNotices, taskNoticeSignature, taskReadKey, readTaskNotices, markTaskNoticeRead } from "./task-notices.js";
 import { createNoticeAudio, createNoticeTracker, isFaultNotice } from "./notice-audio.js";
 import { popup, closeAllModals, initGalleries, toast, confirmBox, showPhoto, modal } from "./ui.js";
+import { closeExpandedMapIfOpen } from "./karta-modal.js";
 import { animationsPrefOn, setAnimationsPref, initAnimationPrefs, notifyOutboxSynced , animationsEnabled } from "./animacije.js";
 import { getLang, setLang, initLangPref, t as i18nT, LANG_LABELS, SUPPORTED_LANGS } from "./i18n.js";
 import { flushPendingAccepts } from "./modules/danas.js";
@@ -220,7 +221,7 @@ let focusHash = "";
 let lastRouteKey = "";
 function render() {
   alertCache = null;
-  if (!store.ready) { lastRouteKey = ""; focusHash = ""; const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
+  if (!store.ready) { closeExpandedMapIfOpen(); lastRouteKey = ""; focusHash = ""; const bs = document.getElementById("brand-style"); if (bs) bs.textContent = ""; return renderLogin(); }
   applyBrand();
   const root = document.getElementById("root");
   const role = store.role;
@@ -228,6 +229,7 @@ function render() {
   let { route, param } = parseHash();
   let page = pages.find((p) => p.route === route);
   if (!page) { page = pages.find((p) => p.route === DEFAULT_ROUTE[role]) || pages[0]; route = page.route; }
+  if (role !== "admin" || route !== "danas") closeExpandedMapIfOpen();
   const { nav, bottomNav = [], main, rest } = navModel(role);
   const alertCount = role === "admin" ? ctx.alerts().length : 0;
   const unreadN = store.unread().length;
@@ -698,7 +700,7 @@ let syncTimer = null, lastSig = "";
    Skočna obavijest (.popup) ne blokira: novi kvar mora biti vidljiv (oznaka, popis) i dok je prethodna obavijest otvorena. */
 function formBusy() {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return true;
-  return [...document.querySelectorAll(".modal-overlay.show")].some((o) => !o.querySelector(".modal.popup"));
+  return [...document.querySelectorAll(".modal-overlay.show")].some((o) => !o.querySelector(".modal.popup, .modal.modal-map-expanded"));
 }
 let loadCtl = null, pullSeq = 0, appliedSeq = 0;
 ctx.on("task-notice-open", (el) => {

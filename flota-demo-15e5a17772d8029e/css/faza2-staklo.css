@@ -924,11 +924,15 @@ html[data-theme="tamna"] .f2-theme-seg.on {
   gap: 6px;
 }
 
-.f2-map-card .rm-svg {
+.rm-svg {
   border-radius: 14px;
-  max-height: 162px;
   width: 100%;
+  display: block;
   border: 1px solid var(--border-subtle);
+}
+
+.f2-map-card .rm-svg {
+  max-height: 162px;
 }
 
 .f2-map-card .rm-lg,
@@ -983,6 +987,16 @@ html[data-theme="tamna"] .rm-svg .our.has-v {
 html[data-theme="tamna"] .rm-svg .our.is-active {
   fill: rgba(59, 130, 246, 0.30);
   stroke: #60A5FA;
+}
+html[data-theme="tamna"] .rm-svg .rm-lab {
+  fill: rgba(148, 163, 184, 0.52);
+}
+html[data-theme="tamna"] .rm-svg .rm-pin {
+  stroke: #0B1426;
+}
+html[data-theme="tamna"] .rm-svg .rm-city {
+  fill: #E2E8F0;
+  stroke: #0B1426;
 }
 
 /* Tablica poslovnica unutar kartice */
@@ -1959,5 +1973,607 @@ html[data-theme="tamna"] .modal-overlay {
 
   .plus-grid {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+
+/* =========================================================================
+   Uvećana interaktivna SVG karta poslovnica (#15)
+   ========================================================================= */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.kmap-sr-list:focus-within {
+  position: absolute !important;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  width: auto !important;
+  height: auto !important;
+  max-width: calc(100% - 20px);
+  max-height: 180px;
+  overflow: auto !important;
+  clip: auto !important;
+  white-space: normal !important;
+  margin: 0 !important;
+  padding: 6px !important;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-radius: 12px;
+  background: var(--f2-glass-strong, rgba(11, 20, 38, 0.94));
+  border: 1px solid var(--border-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.kmap-sr-list:focus-within button {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kmap-sr-list:focus-within button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.f2-map-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.f2-map-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font: 600 12px/1 var(--font-family, "Inter", sans-serif);
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.f2-map-expand-btn:hover {
+  border-color: var(--border-hover);
+  background: var(--primary-soft);
+}
+
+.f2-map-expand-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.f2-map-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.f2-map-mob-trigger {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  z-index: 3;
+  touch-action: pan-y;
+}
+
+.f2-map-mob-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .f2-map-mob-trigger {
+    display: block;
+  }
+  .f2-map-card .rm-svg {
+    pointer-events: none;
+    touch-action: pan-y;
+  }
+  .f2-map-expand-btn {
+    min-height: 34px;
+    padding: 0 11px;
+  }
+}
+
+/* Modal uvećane karte — desktop Liquid Glass (~90% širine), mobitel fullscreen 100dvh */
+.modal.modal-map-expanded {
+  width: min(1100px, 92vw);
+  max-width: 92vw;
+  height: min(80vh, 760px);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.modal.modal-map-expanded .modal-header {
+  flex-shrink: 0;
+  padding: 14px 18px;
+}
+
+.modal.modal-map-expanded .modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.kmap-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kmap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-shrink: 0;
+}
+
+.kmap-cc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.kmap-cc-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.kmap-cc-btn.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.kmap-cc-btn:focus-visible,
+.kmap-zbtn:focus-visible,
+.kmap-loc-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kmap-summary {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.kmap-summary b {
+  color: var(--text-primary);
+}
+
+.kmap-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+}
+
+.kmap-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.rm-svg.rm-svg-expanded {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  max-height: none !important;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.rm-svg.rm-svg-expanded:active {
+  cursor: grabbing;
+}
+
+.rm-svg.rm-svg-expanded .rm-pin-exp {
+  cursor: pointer;
+  outline: none;
+}
+
+.rm-svg.rm-svg-expanded .rm-pin-exp:focus-visible .rm-ring {
+  stroke-width: 4.5;
+  filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.8));
+}
+
+.rm-svg.rm-svg-expanded .rm-sel-halo {
+  stroke: var(--primary, #3B82F6);
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+}
+
+.kmap-zoom-ctrls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--f2-glass-strong, rgba(11, 20, 38, 0.86));
+  border: 1px solid var(--border-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.kmap-zbtn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font: 700 15px/1 var(--font-family, "Inter", sans-serif);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kmap-zbtn-reset {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 11px;
+}
+
+.kmap-zbtn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--primary-soft);
+}
+
+.kmap-zbtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.kmap-legend-strip {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--f2-glass-strong, rgba(11, 20, 38, 0.82));
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.kmap-legend-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kmap-legend-strip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.kmap-legend-strip i.rm-dash {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px dashed #F59E0B;
+}
+
+.kmap-panel {
+  width: 310px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  border: 1px solid var(--border-card);
+  background: var(--card-bg);
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kmap-panel-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.kmap-panel-hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.kmap-loc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kmap-loc-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kmap-loc-item:hover {
+  border-color: var(--border-hover);
+  background: var(--primary-soft);
+}
+
+.kmap-loc-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.kmap-loc-name {
+  flex: 1;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kmap-loc-cnt {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.kmap-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kmap-detail-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.kmap-detail-clear {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.kmap-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.kmap-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.kmap-stat.ok b { color: #0EA5E9; }
+.kmap-stat.warn b { color: #F59E0B; }
+.kmap-stat.bad b { color: #EF4444; }
+
+.kmap-detail-acts,
+.kmap-group-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kmap-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kmap-group-item {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kmap-group-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.kmap-group-top span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.kmap-group-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.kmap-group-sub .ok { color: #0EA5E9; }
+.kmap-group-sub .warn { color: #F59E0B; }
+.kmap-group-sub .bad { color: #EF4444; }
+
+/* Mobitel (<= 900px): fullscreen 100dvh, safe-area, detalji ispod karte */
+@media (max-width: 900px) {
+  .modal-overlay:has(.modal-map-expanded) {
+    padding: 0 !important;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .modal.modal-map-expanded {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .modal.modal-map-expanded .modal-header {
+    padding: 10px 14px;
+  }
+
+  .modal.modal-map-expanded .modal-body {
+    padding: 8px 10px 10px;
+  }
+
+  .kmap-toolbar {
+    gap: 6px;
+  }
+
+  .kmap-cc-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .kmap-cc-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .kmap-main {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .kmap-canvas-wrap {
+    flex: 1 1 56%;
+    min-height: 220px;
+  }
+
+  .kmap-panel {
+    width: 100%;
+    flex: 0 1 auto;
+    max-height: 40dvh;
+    padding: 11px 12px;
+  }
+
+  .kmap-legend-strip {
+    display: none;
+  }
+}
+
+html[data-animacije="off"] .modal-overlay,
+html[data-animacije="off"] .modal.modal-map-expanded {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal.modal-map-expanded,
+  .f2-map-expand-btn {
+    transition: none !important;
+    animation: none !important;
   }
 }

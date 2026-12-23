@@ -37,7 +37,11 @@ const FLEET2 = [
 export const TYPE_ICON = { Kamion: "truck", Kombi: "van", Osobno: "car", Teretno: "truck", Dostavno: "van", "Viljuškar": "layers", "Radni stroj": "wrench", truck: "truck", van: "van", car: "car", freight: "truck", delivery: "van", forklift: "layers", machine: "wrench" };
 export const typeIcon = (t) => { const c = normalizeVehicleType(t); return TYPE_ICON[c] || TYPE_ICON[t] || (/vilju|stroj|forklift|machine/i.test(t || "") ? "layers" : /teret|kamion|truck|freight/i.test(t || "") ? "truck" : /dostav|kombi|van|delivery/i.test(t || "") ? "van" : /osob|car/i.test(t || "") ? "car" : "truck"); };
 
-const filter = { type: "Sve", status: "Sve", ownership: "Sve", q: "", limit: 25 };
+const filter = { type: "Sve", status: "Sve", ownership: "Sve", branchId: "", q: "", limit: 25 };
+export function setVehiclesBranchFilter(branchId) {
+  filter.branchId = branchId || "";
+  filter.limit = 25;
+}
 let detailTab = "pregled";
 
 export default {
@@ -103,6 +107,7 @@ export default {
     });
     ctx.on("v-search", (el) => { filter.q = el.value; ctx.rerender(); });
     ctx.on("v-search-clr", () => { filter.q = ""; ctx.rerender(); });
+    ctx.on("v-branch-clr", () => { filter.branchId = ""; filter.limit = 25; ctx.rerender(); });
     ctx.on("v-new", () => vehicleForm(ctx));
     ctx.on("v-edit", (el) => vehicleForm(ctx, store.find("vozila", el.dataset.id)));
     ctx.on("v-del", (el) => confirmBox({ title: "Obrisati vozilo / stroj?", text: "Stavka se uklanja s popisa. Povijesni upisi (km, troškovi, rokovi) ostaju spremljeni.", okLabel: "Obriši", danger: true, onOk: () => { store.remove("vozila", el.dataset.id); ctx.nav("vozila"); } }));
@@ -210,6 +215,7 @@ function renderList(ctx) {
       if (filter.status === "Uredno" && s !== "ok") return false;
     }
     if (filter.ownership !== "Sve" && (v.ownership || "vlastito") !== filter.ownership) return false;
+    if (filter.branchId && v.branchId !== filter.branchId) return false;
     if (filter.q.trim() && !matchHr(`${v.plate} ${v.make} ${v.model} ${v.type} ${v.vin || ""} ${ctx.userName(v.driverId)} ${ctx.branchName(v.branchId)}`, filter.q)) return false;
     return true;
   });
@@ -237,7 +243,7 @@ function renderList(ctx) {
       <option value="leasing"${filter.ownership === "leasing" ? " selected" : ""}>Leasing</option>
     </select>
   </div>
-  <div class="chips" style="margin-bottom:var(--card-gap)">${types.map((t) => `<button class="chip ${filter.type === t ? "on" : ""}" data-act="v-filter" data-v="${esc(t)}">${t === "Sve" ? "Sve (" + all.length + ")" : esc(t)}</button>`).join("")}</div>
+  <div class="chips" style="margin-bottom:var(--card-gap)">${filter.branchId ? `<button type="button" class="chip on" data-act="v-branch-clr" data-v-branch-filter="${esc(filter.branchId)}" aria-label="Ukloni filtar poslovnice" title="Ukloni filtar poslovnice">Poslovnica: ${esc(ctx.branchName(filter.branchId))} ×</button>` : ""}${types.map((t) => `<button class="chip ${filter.type === t ? "on" : ""}" data-act="v-filter" data-v="${esc(t)}">${t === "Sve" ? "Sve (" + all.length + ")" : esc(t)}</button>`).join("")}</div>
   <div class="card card-flush"><div class="table-scroll"><table class="data-table cards-m">
     <thead><tr><th>Pločica</th><th>Vozilo / Stroj</th><th>Poslovnica</th><th>Vozač</th><th class="numeric">Stanje</th><th>Status</th></tr></thead>
     <tbody>${shown.map((v) => `<tr class="clickable" data-act="v-open" data-id="${esc(v.id)}">

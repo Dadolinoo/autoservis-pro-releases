@@ -166,6 +166,10 @@ export async function resolveWorkerLang(country, { cachesImpl = globalThis.cache
 }
 
 async function worker(onStatus, country) {
+  /* N7-2 (#14): jedini literalni dinamički import izvan statičkog grafa (verzionirano ime).
+     Pri nadogradnji tesseracta, ocr/worker.min.js ili ocr/core/*, ili dodavanju novog lazy modula izvan statičkog grafa:
+     obavezno provjeriti kompatibilnost između verzija, zadržati kompatibilne resurse prethodnog paketa i testirati
+     otvoren obrazac (ili prijeći na waiting aktivaciju SW-a). Traka „Nova verzija · Osvježi” sama nije ta zaštita. */
   const mod = await import("./vendor/tesseract-7.0.0.esm.min.js");
   const { createWorker } = mod.default || mod;
   const lang = await resolveWorkerLang(country);

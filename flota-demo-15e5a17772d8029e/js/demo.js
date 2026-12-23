@@ -52,10 +52,25 @@ export async function generate({ branches = null, logo = null, companyName = nul
   for (const u of users.filter((x) => x.role === "driver")) { const v = vozila.find((x) => x.branchId === u.branchId && !x.driverId && x.type !== "Viljuškar") || vozila.find((x) => !x.driverId && x.type !== "Viljuškar"); if (v) { v.driverId = u.id; u.branchId = v.branchId; } }
   for (const m of members) m.branch_id = users.find((u) => u.id === m.user_id).branchId;
   tenant.data.vozila = vozila;
-  const names = ["rokovi", "servisi", "kilometraza", "troskovi", "kvarovi", "dokumenti", "nalozi", "rezervacije", "primopredaja", "stete", "vozacirokovi", "gume", "potrosnja", "kazne"];
+  const seedLoaders = [
+    () => import("./modules/rokovi.js"),
+    () => import("./modules/servisi.js"),
+    () => import("./modules/kilometraza.js"),
+    () => import("./modules/troskovi.js"),
+    () => import("./modules/kvarovi.js"),
+    () => import("./modules/dokumenti.js"),
+    () => import("./modules/nalozi.js"),
+    () => import("./modules/rezervacije.js"),
+    () => import("./modules/primopredaja.js"),
+    () => import("./modules/stete.js"),
+    () => import("./modules/vozacirokovi.js"),
+    () => import("./modules/gume.js"),
+    () => import("./modules/potrosnja.js"),
+    () => import("./modules/kazne.js"),
+  ];
   let salt = 1;
-  for (const nm of names) {
-    const m = (await import("./modules/" + nm + ".js")).default;
+  for (const load of seedLoaders) {
+    const m = (await load()).default;
     const out = m.seed?.({ tenant, data: tenant.data, rnd: U.rng(4101 + salt++ * 97), size: vozila.length, today, iso: U.iso, addDays: U.addDays, fromISO: U.fromISO }) || {};
     for (const [k, v] of Object.entries(out)) if (Array.isArray(v) && (v.length === 0 || typeof v[0] === "object")) tenant.data[k] = v;
   }

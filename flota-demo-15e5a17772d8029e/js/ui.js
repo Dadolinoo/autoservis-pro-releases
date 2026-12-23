@@ -2,29 +2,187 @@
 import { esc, icon } from "./util.js";
 
 let stack = [];
+let modalUid = 0;
+let scrollLockCount = 0;
+let savedScrollY = 0;
 
-export function modal({ title, body, footer = "", cls = "", onClose, closable = true, html = false }) {
+function lockBodyScroll() {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (scrollLockCount === 0) {
+    savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    document.documentElement.classList.add("modal-scroll-lock");
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${savedScrollY}px`;
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
+    document.body.style.overflow = "hidden";
+  }
+  scrollLockCount++;
+}
+
+function unlockBodyScroll() {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (scrollLockCount <= 0) return;
+  scrollLockCount--;
+  if (scrollLockCount === 0) {
+    document.documentElement.classList.remove("modal-scroll-lock");
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.left = "";
+    document.body.style.right = "";
+    document.body.style.width = "";
+    document.body.style.overflow = "";
+    window.scrollTo(0, savedScrollY);
+  }
+}
+
+function isReducedMotion() {
+  try {
+    if (document.documentElement.dataset.animacije === "off") return true;
+    return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  } catch { return false; }
+}
+
+function getFocusable(root) {
+  const sel = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return [...root.querySelectorAll(sel)].filter((el) => {
+    if (el.hasAttribute("inert") || el.closest("[inert],[hidden]")) return false;
+    const cs = window.getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden") return false;
+    return el.getClientRects().length > 0;
+  });
+}
+
+export function modal({
+  title,
+  body,
+  footer = "",
+  cls = "",
+  onClose,
+  closable = true,
+  html = false,
+  a11y = false,
+  triggerEl = null,
+  returnFocusSelector = "",
+}) {
+  const uid = ++modalUid;
+  const titleId = title ? `modal-title-${uid}` : "";
   const ov = document.createElement("div");
   ov.className = "modal-overlay";
-  ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
+  ov.setAttribute("role", "dialog");
+  ov.setAttribute("aria-modal", "true");
+  if (a11y && titleId) ov.setAttribute("aria-labelledby", titleId);
   ov.innerHTML = `<div class="modal ${cls}">
-    ${title ? `<div class="modal-header"><div class="modal-title">${esc(title)}</div>${closable ? `<button class="icon-button" data-close aria-label="Zatvori">${icon("x", "icon-md")}</button>` : ""}</div>` : ""}
+    ${title ? `<div class="modal-header"><div class="modal-title"${titleId ? ` id="${titleId}"` : ""}>${html ? title : esc(title)}</div>${closable ? `<button type="button" class="icon-button" data-close aria-label="Zatvori">${icon("x", "icon-md")}</button>` : ""}</div>` : ""}
     <div class="modal-body">${body}</div>
     ${footer ? `<div class="modal-footer">${footer}</div>` : ""}
   </div>`;
   document.body.appendChild(ov);
+
+  const prevFocus = a11y ? (triggerEl || (document.activeElement instanceof HTMLElement ? document.activeElement : null)) : null;
+  const stateId = `flota-modal-${uid}`;
+  let historyPushed = false;
+  let closedByPopstate = false;
+  let scrollLocked = false;
+
+  const onKeyDown = (e) => {
+    if (!a11y || stack[stack.length - 1] !== api) return;
+    if (e.key === "Escape" && closable) {
+      e.preventDefault();
+      api.close();
+      return;
+    }
+    if (e.key === "Tab") {
+      const list = getFocusable(ov);
+      if (!list.length) { e.preventDefault(); return; }
+      const first = list[0];
+      const last = list[list.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !ov.contains(active)) {
+          e.preventDefault();
+          last.focus({ preventScroll: true });
+        }
+      } else {
+        if (active === last || !ov.contains(active)) {
+          e.preventDefault();
+          first.focus({ preventScroll: true });
+        }
+      }
+    }
+  };
+
+  const onPopState = () => {
+    if (!a11y || ov._closing) return;
+    closedByPopstate = true;
+    api.close();
+  };
+
   const api = {
     el: ov,
-    close() {
-      if (ov._closing) return; ov._closing = true;
+    close(opts = {}) {
+      if (ov._closing) return;
+      ov._closing = true;
+      if (a11y) {
+        document.removeEventListener("keydown", onKeyDown, true);
+        window.removeEventListener("popstate", onPopState);
+        if (scrollLocked) { scrollLocked = false; unlockBodyScroll(); }
+        if (historyPushed && !closedByPopstate) {
+          historyPushed = false;
+          try {
+            if (opts?.skipHistoryBack) {
+              if (history.state?.__flotaModal === stateId) {
+                const nextState = { ...(history.state || {}) };
+                delete nextState.__flotaModal;
+                history.replaceState(nextState, "", location.href);
+              }
+            } else if (history.state?.__flotaModal === stateId) {
+              history.back();
+            }
+          } catch { /* history nedostupan */ }
+        }
+      }
+      stack = stack.filter((x) => x !== api);
       ov.classList.remove("show");
-      setTimeout(() => { ov.remove(); stack = stack.filter((x) => x !== api); onClose?.(); }, 230);
+      const finish = () => {
+        ov.remove();
+        onClose?.();
+        if (a11y && !opts?.skipFocusRestore) {
+          const target = (prevFocus && document.contains(prevFocus))
+            ? prevFocus
+            : (returnFocusSelector ? document.querySelector(returnFocusSelector) : null);
+          try { target?.focus({ preventScroll: true }); } catch { /* ignore */ }
+        }
+      };
+      if (isReducedMotion()) finish();
+      else setTimeout(finish, 230);
     },
   };
+
   ov.addEventListener("click", (e) => {
     if (e.target.closest("[data-close]") || (closable && e.target === ov)) api.close();
   });
+
   stack.push(api);
+
+  if (a11y) {
+    lockBodyScroll();
+    scrollLocked = true;
+    document.addEventListener("keydown", onKeyDown, true);
+    if (closable && typeof history !== "undefined" && typeof history.pushState === "function") {
+      try {
+        history.pushState({ ...(history.state || {}), __flotaModal: stateId }, "", location.href);
+        historyPushed = true;
+        window.addEventListener("popstate", onPopState);
+      } catch { /* ignore */ }
+    }
+    const closeBtn = ov.querySelector("[data-close]") || getFocusable(ov)[0];
+    if (closeBtn) {
+      requestAnimationFrame(() => { try { closeBtn.focus({ preventScroll: true }); } catch { /* ignore */ } });
+    }
+  }
+
   requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("show")));
   return api;
 }

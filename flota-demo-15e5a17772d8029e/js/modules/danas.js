@@ -11,6 +11,7 @@ import { requests } from "./zahtjevi.js";
 import { toast } from "../ui.js";
 import { amountEurOf, fmtMoney } from "../valute.js";
 import { animateTaskAccept } from "../animacije.js";
+import { openExpandedMapModal, refreshExpandedMapIfOpen } from "../karta-modal.js";
 
 export const PENDING_ACCEPT_KEY = "dh-logix-flota.pending-accept.v1";
 export function readPendingAccepts(storage = globalThis.localStorage) {
@@ -126,6 +127,7 @@ function offlineQueueBanner() {
 }
 
 let f2MapMode = "karta";
+let lastOverviewMapData = null;
 let f2UrgentExpanded = false;
 
 const HR_MONTHS_SHORT = ["SIJ", "VELJ", "OŽU", "TRA", "SVI", "LIP", "SRP", "KOL", "RUJ", "LIS", "STU", "PRO"];
@@ -345,6 +347,15 @@ export function renderAdminOverview(ctx) {
     multiCountry: store.countries().length > 1,
   });
 
+  lastOverviewMapData = {
+    branches: scopedBranches,
+    vehicles: vs,
+    openTrips,
+    statusByVehicle: statusByVeh,
+    ctx,
+  };
+  refreshExpandedMapIfOpen(lastOverviewMapData);
+
   // Tablica poslovnica (zbroj po poslovnicama + neraspoređeno = ukupno vozila)
   const branchRows = scopedBranches.map((b) => {
     const bvs = vs.filter((v) => v.branchId === b.id);
@@ -554,13 +565,16 @@ export function renderAdminOverview(ctx) {
       <article class="card f2-card f2-map-card">
         <div class="f2-card-h">
           <span class="f2-card-title">Poslovnice na karti</span>
-          <div class="f2-seg" role="group" aria-label="Prikaz poslovnica">
-            <button type="button" class="f2-seg-btn${f2MapMode === "karta" ? " on" : ""}" data-act="f2-map-mode" data-mode="karta" aria-pressed="${f2MapMode === "karta"}">Karta</button>
-            <button type="button" class="f2-seg-btn${f2MapMode === "tablica" ? " on" : ""}" data-act="f2-map-mode" data-mode="tablica" aria-pressed="${f2MapMode === "tablica"}">Tablica</button>
+          <div class="f2-map-head-acts">
+            <div class="f2-seg" role="group" aria-label="Prikaz poslovnica">
+              <button type="button" class="f2-seg-btn${f2MapMode === "karta" ? " on" : ""}" data-act="f2-map-mode" data-mode="karta" aria-pressed="${f2MapMode === "karta"}">Karta</button>
+              <button type="button" class="f2-seg-btn${f2MapMode === "tablica" ? " on" : ""}" data-act="f2-map-mode" data-mode="tablica" aria-pressed="${f2MapMode === "tablica"}">Tablica</button>
+            </div>
+            <button type="button" class="f2-map-expand-btn" data-act="f2-map-expand" aria-label="Povećaj kartu" title="Povećaj kartu"><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Povećaj</span></button>
           </div>
         </div>
         <div class="f2-map-body">
-          ${f2MapMode === "tablica" ? branchTableHtml : mapHtml}
+          ${f2MapMode === "tablica" ? branchTableHtml : `<div class="f2-map-stage">${mapHtml}<button type="button" class="f2-map-mob-trigger" data-act="f2-map-expand" aria-label="Povećaj kartu"></button></div>`}
         </div>
         <div class="f2-card-foot">
           <span><b>${vs.length}</b> ${pluralHr(vs.length, "vozilo", "vozila", "vozila")} · ${scopedBranches.length} ${pluralHr(scopedBranches.length, "poslovnica", "poslovnice", "poslovnica")}${unVs.length ? " · " + unVs.length + " nerasp." : ""}</span>
@@ -772,6 +786,10 @@ export default {
     ctx.on("f2-map-mode", (el) => {
       const m = el.dataset.mode === "tablica" ? "tablica" : "karta";
       if (f2MapMode !== m) { f2MapMode = m; ctx.rerender(); }
+    });
+    ctx.on("f2-map-expand", (el) => {
+      if (!lastOverviewMapData) return;
+      openExpandedMapModal(lastOverviewMapData, { triggerEl: el });
     });
     ctx.on("f2-urgent-toggle", () => {
       f2UrgentExpanded = !f2UrgentExpanded;

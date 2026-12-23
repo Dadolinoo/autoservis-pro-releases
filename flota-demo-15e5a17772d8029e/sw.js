@@ -6,7 +6,7 @@ const VERZIJA = "0.3.9";
 const SCOPE = self.registration.scope;
 const PREFIKS = "dh-logix-flota:" + new URL(SCOPE).pathname + ":";
 /* LJUSKA:POCETAK (generira tools/sw-ljuska.mjs, ne uređivati ručno) */
-const PAKET = "a87473a1d0";
+const PAKET = "0e08755bb2";
 const LJUSKA = [
   "./",
   "index.html",
@@ -20,6 +20,7 @@ const LJUSKA = [
   "js/i18n.js",
   "js/icons.js",
   "js/izvjestaji-calc.js",
+  "js/karta-modal.js",
   "js/karta-regije.js",
   "js/licence.js",
   "js/main.js",

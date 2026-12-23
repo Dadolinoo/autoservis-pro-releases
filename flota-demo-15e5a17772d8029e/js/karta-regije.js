@@ -101,35 +101,64 @@ const PATHS = [
   { cls: "oth", d: "M200.4,0L199.8,0.8L198.8,3L199.8,8.6L202,9L202.5,10.2L202.1,12.5L201.6,14.8L200.9,17.4L200.6,18.6L199.1,19.2L194.6,18.8L190.7,21.1L182.9,28.8L180.1,30.1L177.1,33.3L177.3,40.1L176.9,40.7L176.2,42.1L166.9,39.7L166.5,39.7L160.4,40.6L156.1,43.8L150.8,45.5L139.9,44.5L129.3,45.8L126.9,46.6L124,47.3L121.6,49L120,51.6L117.5,54.8L113.6,57.4L109.6,59.4L108.7,61L107.3,61.8L105,60.6L103.2,60.7L100.9,59.9L93.5,59L85.3,57.5L81.4,56L77,54.9L72.2,53.9L67.8,53.7L65.7,53.3L55.5,50.8L48.6,50.6L39.6,49.6L22,45.8L16.7,44.3L11.7,43.8L5.9,42.4L1.5,40.3L0,38.2L0,0Z" },
   { cls: "oth", d: "M347,400L349.5,391.4L352,389.1L353.4,386.3L353.6,376.6L348.1,372.1L341.9,371.2L341.9,371.2L342.1,368L343,362.8L342.5,361L343,358.1L341.4,354.1L338.9,351.2L341.4,346.1L344.8,340.1L347.9,335.2L351.8,330L354.5,325.2L357.3,321L359.7,319.8L360.8,320.6L361.5,322.4L361.3,327.8L362.2,329.8L363.8,331.2L367.3,330.5L371.2,329.1L376.5,326.2L377.4,326.5L379.3,328L383.4,334.5L386,340.3L391.3,342.2L394.1,344.4L398,347.9L399.8,351.3L402.4,361.7L402.8,368L401.9,371L401.4,371.7L398.9,381.9L399.4,387.2L399.4,390.6L397.5,391.9L396.2,394.1L397.7,400L347,400Z" }
 ];
+export const MAP_VIEWBOX = { x: 0, y: 0, w: 560, h: 400 };
+export { COUNTRY_ORDER };
 
 /**
- * Renderira lokalnu offline vektorsku kartu regije (SI, HR, BA, RS, ME).
+ * Gradi model podataka karte regije (pinovi, zbrojevi po državama, rute, neraspoređena/neodređena vozila).
  * @param {object} opts
- * @param {Array} opts.branches - popis poslovnica
- * @param {Array} opts.vehicles - popis vozila u opsegu
- * @param {Array} [opts.openTrips] - otvoreni putni nalozi (za isprekidane linije ruta)
- * @param {Map<string, "ok"|"warn"|"bad">} opts.statusByVehicle - stanje svakog vozila
- * @param {string} [opts.activeCountry] - aktivni filter države ("HR"|"SI"|...) ili ""
- * @param {boolean} [opts.multiCountry] - ima li tvrtka 2+ država (omogućuje klik na državu za filter)
  */
-export function renderRegionMap({ branches = [], vehicles = [], openTrips = [], statusByVehicle = new Map(), activeCountry = "", multiCountry = false } = {}) {
+export function buildRegionMapModel({
+  branches = [],
+  vehicles = [],
+  openTrips = [],
+  statusByVehicle = new Map(),
+  activeCountry = "",
+} = {}) {
   const branchMap = new Map(branches.map((b) => [b.id, b]));
+  const byCountryAll = new Map();
+  const branchesByCountryAll = new Map();
+  for (const b of branches) {
+    const cc = normalizeCountry(b.country || b.drzava);
+    branchesByCountryAll.set(cc, (branchesByCountryAll.get(cc) || 0) + 1);
+  }
+  for (const v of vehicles) {
+    const b = v.branchId ? branchMap.get(v.branchId) : null;
+    if (!b) continue;
+    const cc = normalizeCountry(b.country || b.drzava);
+    byCountryAll.set(cc, (byCountryAll.get(cc) || 0) + 1);
+  }
+
+  const availableCountries = COUNTRY_ORDER.filter(
+    (cc) => (byCountryAll.get(cc) || 0) > 0 || (branchesByCountryAll.get(cc) || 0) > 0
+  );
+
+  const filterCc = activeCountry && COUNTRY_INFO[activeCountry] ? activeCountry : "";
   const byPoint = new Map();
   const byCountry = new Map();
   const unassigned = { count: 0, bad: 0, warn: 0, ok: 0 };
   const unresolved = { count: 0, bad: 0, warn: 0, ok: 0 };
+  let visibleVehicleCount = 0;
+  const visibleVehicleIds = new Set();
 
   for (const v of vehicles) {
     const b = v.branchId ? branchMap.get(v.branchId) : null;
     const st = statusByVehicle.get(v.id) || "ok";
     if (!b) {
-      unassigned.count++;
-      if (st === "bad") unassigned.bad++;
-      else if (st === "warn") unassigned.warn++;
-      else unassigned.ok++;
+      if (!filterCc) {
+        unassigned.count++;
+        if (st === "bad") unassigned.bad++;
+        else if (st === "warn") unassigned.warn++;
+        else unassigned.ok++;
+        visibleVehicleCount++;
+        if (v.id != null) visibleVehicleIds.add(v.id);
+      }
       continue;
     }
     const cc = normalizeCountry(b.country || b.drzava);
+    if (filterCc && cc !== filterCc) continue;
+    visibleVehicleCount++;
+    if (v.id != null) visibleVehicleIds.add(v.id);
     byCountry.set(cc, (byCountry.get(cc) || 0) + 1);
     const pt = branchCoords(b);
     if (!pt) {
@@ -142,21 +171,39 @@ export function renderRegionMap({ branches = [], vehicles = [], openTrips = [], 
     const key = pt.x + "," + pt.y;
     let grp = byPoint.get(key);
     if (!grp) {
-      grp = { branches: [b], branchIds: new Set([b.id]), count: 0, bad: 0, warn: 0, ok: 0, pt };
+      grp = {
+        key,
+        branches: [b],
+        branchIds: new Set([b.id]),
+        branchStatsMap: new Map(),
+        count: 0,
+        bad: 0,
+        warn: 0,
+        ok: 0,
+        pt,
+        country: cc,
+      };
       byPoint.set(key, grp);
     } else if (!grp.branchIds.has(b.id)) {
       grp.branchIds.add(b.id);
       grp.branches.push(b);
     }
+    let bs = grp.branchStatsMap.get(b.id);
+    if (!bs) {
+      bs = { id: b.id, name: b.name || pt.label, city: b.city || "", country: cc, count: 0, ok: 0, warn: 0, bad: 0 };
+      grp.branchStatsMap.set(b.id, bs);
+    }
+    bs.count++;
     grp.count++;
-    if (st === "bad") grp.bad++;
-    else if (st === "warn") grp.warn++;
-    else grp.ok++;
+    if (st === "bad") { grp.bad++; bs.bad++; }
+    else if (st === "warn") { grp.warn++; bs.warn++; }
+    else { grp.ok++; bs.ok++; }
   }
 
-  // Otvoreni putni nalozi → isprekidane linije ruta (ako relacija ima "→" ili "-")
-  const routesSvg = [];
+  // Otvoreni putni nalozi → isprekidane linije ruta (filtrirano po vozilima u vidljivom skupu — M15-K3)
+  const routes = [];
   for (const tr of openTrips || []) {
+    if (filterCc && tr.vehicleId != null && !visibleVehicleIds.has(tr.vehicleId)) continue;
     const parts = String(tr.route || "").split(/→|->|–|-/).map((s) => s.trim()).filter(Boolean);
     if (parts.length < 2) continue;
     const a = coordsForText(parts[0]);
@@ -165,22 +212,64 @@ export function renderRegionMap({ branches = [], vehicles = [], openTrips = [], 
     if (Math.hypot(a.x - b.x, a.y - b.y) < 8) continue;
     const mx = Math.round(((a.x + b.x) / 2) * 10) / 10;
     const my = Math.round((((a.y + b.y) / 2) - 18) * 10) / 10;
-    routesSvg.push(`<path class="rm-rt" d="M${a.x} ${a.y} Q${mx} ${my} ${b.x} ${b.y}"/>`);
+    routes.push({ d: `M${a.x} ${a.y} Q${mx} ${my} ${b.x} ${b.y}` });
   }
 
-  // Brojčani markeri lokacija s prstenom stanja (#15 F2-5 — zbraja poslovnice u istom gradu bez preklapanja)
-  const pins = [...byPoint.values()].sort((a, b) => b.count - a.count);
-  const pinsSvg = pins.map((g, i) => {
-    const ringColor = g.bad > 0 ? "#EF4444" : g.warn > 0 ? "#F59E0B" : "#0EA5E9";
-    const r = Math.min(18, Math.max(12, 11 + Math.round(Math.sqrt(g.count) * 1.6)));
-    const names = g.branches.map((b) => b.name || g.pt.label).join(", ");
-    const title = `${names}: ${g.count} vozila (${g.bad ? g.bad + " pažnja/kvar, " : ""}${g.warn ? g.warn + " servis/rok, " : ""}${g.ok} u redu)`;
-    const showLbl = i < 8 || g.count >= 2;
-    const clickAttr = g.branches.length === 1
-      ? ` data-act="pick-branch" data-b="${esc(g.branches[0].id)}" style="cursor:pointer"`
-      : ` data-go="/poslovnice" style="cursor:pointer"`;
-    return `<g class="rm-pin-g" data-count="${g.count}"${clickAttr}><title>${esc(title)}</title><circle class="rm-ring" cx="${g.pt.x}" cy="${g.pt.y}" r="${r + 2.5}" fill="none" stroke="${ringColor}" stroke-width="3"/><circle class="rm-pin-bg" cx="${g.pt.x}" cy="${g.pt.y}" r="${r}"/><text class="rm-num" x="${g.pt.x}" y="${g.pt.y + 4}" text-anchor="middle">${g.count}</text>${showLbl ? `<text class="rm-city" x="${g.pt.x}" y="${g.pt.y + r + 14}" text-anchor="middle">${esc(g.pt.label)}</text>` : ""}</g>`;
-  }).join("");
+  const pins = [...byPoint.values()]
+    .sort((a, b) => b.count - a.count)
+    .map((g, i) => {
+      const ringColor = g.bad > 0 ? "#EF4444" : g.warn > 0 ? "#F59E0B" : "#0EA5E9";
+      const r = Math.min(18, Math.max(12, 11 + Math.round(Math.sqrt(g.count) * 1.6)));
+      const names = g.branches.map((b) => b.name || g.pt.label).join(", ");
+      const statusParts = [];
+      if (g.bad) statusParts.push(`${g.bad} kvar/pažnja`);
+      if (g.warn) statusParts.push(`${g.warn} servis/rok`);
+      statusParts.push(`${g.ok} u redu`);
+      const title = `${names}: ${g.count} ${g.count === 1 ? "vozilo" : "vozila"} (${statusParts.join(", ")})`;
+      const srText = `${g.pt.label || names}: ${g.count} ${g.count === 1 ? "vozilo" : "vozila"}${g.bad ? `, ${g.bad} kvar` : ""}${g.warn ? `, ${g.warn} servis` : ""}`;
+      const branchStats = [...g.branchStatsMap.values()].sort((a, b) => b.count - a.count);
+      return {
+        ...g,
+        ringColor,
+        r,
+        names,
+        title,
+        srText,
+        showLbl: i < 8 || g.count >= 2,
+        branchStats,
+      };
+    });
+
+  return {
+    pins,
+    routes,
+    byCountry,
+    byCountryAll,
+    availableCountries,
+    unassigned,
+    unresolved,
+    visibleVehicleCount,
+    totalVehicles: vehicles.length,
+    totalBranches: branches.length,
+  };
+}
+
+/**
+ * Renderira unutarnje slojeve SVG karte (države, natpisi, rute, pinovi).
+ * U expanded načinu:
+ * - države nemaju klik-radnju (odabir države je u legendi)
+ * - pinovi koriste lokalni data-pin-key, tabindex="0", role="button", nevidljivu dodirnu zonu >= 44px i 1/zoom skaliranje.
+ */
+export function renderRegionMapSvgInner(model, {
+  expanded = false,
+  activeCountry = "",
+  multiCountry = false,
+  selectedPinKey = "",
+  zoom = 1,
+  hitRadiusSvg = 26,
+} = {}) {
+  const { pins, routes, byCountry } = model;
+  const invZoom = expanded ? (1 / Math.max(1, zoom)) : 1;
 
   const pathsSvg = PATHS.map((p) => {
     const m = p.cls.match(/^cn-([A-Z]{2})/);
@@ -188,7 +277,7 @@ export function renderRegionMap({ branches = [], vehicles = [], openTrips = [], 
     const isAct = activeCountry && cc === activeCountry;
     const hasVeh = cc && (byCountry.get(cc) || 0) > 0;
     const extra = isAct ? " is-active" : (hasVeh ? " has-v" : "");
-    const actAttr = cc && multiCountry ? ` data-act="pick-country" data-c="${cc}" style="cursor:pointer"` : "";
+    const actAttr = !expanded && cc && multiCountry ? ` data-act="pick-country" data-c="${cc}" style="cursor:pointer"` : "";
     return `<path class="${p.cls}${extra}" d="${p.d}"${actAttr}/>`;
   }).join("");
 
@@ -197,25 +286,70 @@ export function renderRegionMap({ branches = [], vehicles = [], openTrips = [], 
     return `<text class="rm-lab" x="${info.labelX}" y="${info.labelY}">${cc}</text>`;
   }).join("");
 
-  // Legenda država (prikaži one u kojima ima vozila, ili sve aktivne ako je multiCountry)
-  const legendCountries = COUNTRY_ORDER.filter((cc) => (byCountry.get(cc) || 0) > 0);
-  const countryLegendHtml = (legendCountries.length ? legendCountries : ["HR"]).map((cc) => {
+  const routesSvg = routes.map((rt) => `<path class="rm-rt" d="${rt.d}"/>`).join("");
+
+  const pinsSvg = pins.map((g) => {
+    if (expanded) {
+      const isSel = selectedPinKey && g.key === selectedPinKey;
+      const hitR = Math.max(hitRadiusSvg, g.r + 8);
+      return `<g class="rm-pin-g rm-pin-exp${isSel ? " is-selected" : ""}" data-pin-key="${esc(g.key)}" data-px="${g.pt.x}" data-py="${g.pt.y}" data-count="${g.count}" tabindex="0" role="button" aria-label="${esc(g.srText)}" aria-pressed="${isSel ? "true" : "false"}"><title>${esc(g.title)}</title><g class="rm-pin-scale" transform="translate(${g.pt.x} ${g.pt.y}) scale(${invZoom})"><circle class="rm-hit" cx="0" cy="0" r="${hitR}" fill="transparent"/>${isSel ? `<circle class="rm-sel-halo" cx="0" cy="0" r="${g.r + 7}" fill="none"/>` : ""}<circle class="rm-ring" cx="0" cy="0" r="${g.r + 2.5}" fill="none" stroke="${g.ringColor}" stroke-width="3"/><circle class="rm-pin-bg" cx="0" cy="0" r="${g.r}"/><text class="rm-num" x="0" y="4" text-anchor="middle">${g.count}</text><text class="rm-city" x="0" y="${g.r + 14}" text-anchor="middle">${esc(g.pt.label)}</text></g></g>`;
+    }
+    const clickAttr = g.branches.length === 1
+      ? ` data-act="pick-branch" data-b="${esc(g.branches[0].id)}" style="cursor:pointer"`
+      : ` data-go="/poslovnice" style="cursor:pointer"`;
+    return `<g class="rm-pin-g" data-count="${g.count}"${clickAttr}><title>${esc(g.title)}</title><circle class="rm-ring" cx="${g.pt.x}" cy="${g.pt.y}" r="${g.r + 2.5}" fill="none" stroke="${g.ringColor}" stroke-width="3"/><circle class="rm-pin-bg" cx="${g.pt.x}" cy="${g.pt.y}" r="${g.r}"/><text class="rm-num" x="${g.pt.x}" y="${g.pt.y + 4}" text-anchor="middle">${g.count}</text>${g.showLbl ? `<text class="rm-city" x="${g.pt.x}" y="${g.pt.y + g.r + 14}" text-anchor="middle">${esc(g.pt.label)}</text>` : ""}</g>`;
+  }).join("");
+
+  return `${pathsSvg}${labelsSvg}${routesSvg}${pinsSvg}`;
+}
+
+/**
+ * Renderira lokalnu offline vektorsku kartu regije (SI, HR, BA, RS, ME).
+ */
+export function renderRegionMap({
+  branches = [],
+  vehicles = [],
+  openTrips = [],
+  statusByVehicle = new Map(),
+  activeCountry = "",
+  multiCountry = false,
+  expanded = false,
+  selectedPinKey = "",
+  zoom = 1,
+} = {}) {
+  const model = buildRegionMapModel({
+    branches,
+    vehicles,
+    openTrips,
+    statusByVehicle,
+    activeCountry: expanded ? activeCountry : "",
+  });
+
+  const innerSvg = renderRegionMapSvgInner(model, {
+    expanded,
+    activeCountry,
+    multiCountry,
+    selectedPinKey,
+    zoom,
+  });
+
+  const legendCountries = model.availableCountries.length ? model.availableCountries : ["HR"];
+  const countryLegendHtml = legendCountries.map((cc) => {
     const info = COUNTRY_INFO[cc];
-    const n = byCountry.get(cc) || 0;
+    const n = model.byCountryAll.get(cc) || 0;
     const on = activeCountry === cc ? " on" : "";
-    const act = multiCountry ? ` data-act="pick-country" data-c="${activeCountry === cc ? "" : cc}"` : "";
+    const act = expanded
+      ? ` data-kmap-cc="${cc}"`
+      : (multiCountry ? ` data-act="pick-country" data-c="${activeCountry === cc ? "" : cc}"` : "");
     return `<button type="button" class="rm-cc-btn${on}"${act}><span class="rm-cc ${cc}">${cc}</span>${esc(info.name)} · <b>${n}</b></button>`;
   }).join("");
 
-  return `<div class="rm-wrap">
-    <svg class="rm-svg" viewBox="0 0 560 400" role="img" aria-label="Karta voznog parka regije">
-      ${pathsSvg}
-      ${labelsSvg}
-      ${routesSvg.join("")}
-      ${pinsSvg}
+  return `<div class="rm-wrap${expanded ? " rm-wrap-expanded" : ""}">
+    <svg class="rm-svg${expanded ? " rm-svg-expanded" : ""}" viewBox="0 0 560 400" role="img" aria-label="Karta voznog parka regije">
+      ${innerSvg}
     </svg>
-    ${unresolved.count > 0 ? `<div class="rm-unassigned rm-unresolved" data-unresolved="${unresolved.count}"><span>Lokacija nije određena:</span> <b>${unresolved.count} ${unresolved.count === 1 ? "vozilo" : "vozila"}</b></div>` : ""}
-    ${unassigned.count > 0 ? `<div class="rm-unassigned" data-unassigned="${unassigned.count}"><span>Neraspoređeno (bez poslovnice):</span> <b>${unassigned.count}</b></div>` : ""}
+    ${model.unresolved.count > 0 ? `<div class="rm-unassigned rm-unresolved" data-unresolved="${model.unresolved.count}"><span>Lokacija nije određena:</span> <b>${model.unresolved.count} ${model.unresolved.count === 1 ? "vozilo" : "vozila"}</b></div>` : ""}
+    ${model.unassigned.count > 0 ? `<div class="rm-unassigned" data-unassigned="${model.unassigned.count}"><span>Neraspoređeno (bez poslovnice):</span> <b>${model.unassigned.count}</b></div>` : ""}
     <div class="rm-lg">${countryLegendHtml}</div>
     <div class="rm-lg2">
       <span><i style="background:#34d399"></i>u redu</span>
